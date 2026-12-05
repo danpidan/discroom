@@ -101,21 +101,23 @@ class Worker(QThread):
 
 
 class Keyboard(QWidget):
-    def __init__(self):
+    def __init__(self, path_input=False):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(3)
         self.upper = False
         self.keys = []
-        for letters in ("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm.,-"):
+        key_style = f"padding: 2px; min-height: {46 if path_input else 30}px;"
+        rows = ("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm.,-" + ("/_" if path_input else ""))
+        for letters in rows:
             row = QHBoxLayout()
             row.setSpacing(3)
             for character in letters:
                 key = button(character)
                 key.setFocusPolicy(Qt.NoFocus)
-                key.setMinimumHeight(42)
-                key.setStyleSheet("padding: 2px; min-height: 30px;")
+                key.setMinimumHeight(52 if path_input else 42)
+                key.setStyleSheet(key_style)
                 key.clicked.connect(lambda checked=False, c=character: self.type(c.upper() if self.upper else c))
                 self.keys.append((key, character))
                 row.addWidget(key)
@@ -125,8 +127,8 @@ class Keyboard(QWidget):
                                 ("Backspace", self.backspace), ("Hide keyboard", self.hide)):
             key = button(label, callback)
             key.setFocusPolicy(Qt.NoFocus)
-            key.setMinimumHeight(42)
-            key.setStyleSheet("padding: 2px; min-height: 30px;")
+            key.setMinimumHeight(52 if path_input else 42)
+            key.setStyleSheet(key_style)
             row.addWidget(key)
         layout.addLayout(row)
         self.hide()
@@ -155,6 +157,45 @@ class Keyboard(QWidget):
         self.upper = not self.upper
         for key, character in self.keys:
             key.setText(character.upper() if self.upper else character)
+
+
+class MountFolderDialog(QDialog):
+    """Edit a mount path without squeezing a keyboard into Settings' scroll area."""
+
+    def __init__(self, folder, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Music drive mount folder")
+        self.resize(900, 540)
+        layout = QVBoxLayout(self)
+        layout.addWidget(heading("Music drive mount folder", 24))
+        hint = QLabel("Enter the mounted drive's folder, for example /mnt/discroom-music.")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        self.field = QLineEdit(folder)
+        self.field.setAccessibleName("Music drive mount folder")
+        self.field.setMinimumHeight(58)
+        self.field.setStyleSheet("min-height: 36px;")
+        row = QHBoxLayout()
+        row.addWidget(self.field, 1)
+        clear = button("Clear", self.field.clear)
+        clear.setFocusPolicy(Qt.NoFocus)
+        row.addWidget(clear)
+        layout.addLayout(row)
+        self.keyboard = Keyboard(path_input=True)
+        self.keyboard.watch_field(self.field)
+        layout.addWidget(self.keyboard)
+        self.keyboard.show()
+        actions = QHBoxLayout()
+        actions.addWidget(button("Cancel", self.reject))
+        use_folder = button("Use folder", self.accept, True)
+        actions.addWidget(use_folder)
+        layout.addLayout(actions)
+        # Return on a physical keyboard confirms the path, never a character key.
+        for control in self.findChildren(QPushButton):
+            control.setAutoDefault(False)
+        use_folder.setDefault(True)
+        self.field.setFocus()
+        self.field.selectAll()
 
 
 class EditDelegate(QStyledItemDelegate):
@@ -1314,7 +1355,18 @@ class MainWindow(QMainWindow):
         outer.addWidget(scroll, 1)
         layout.addWidget(QLabel("Music drive mount folder"))
         mount = QLineEdit(self.config["mount"])
-        layout.addWidget(mount)
+        mount.setAccessibleName("Music drive mount folder")
+        mount_row = QHBoxLayout()
+        mount_row.addWidget(mount, 1)
+        def edit_mount():
+            editor = MountFolderDialog(mount.text(), dialog)
+            try:
+                if editor.exec_() == QDialog.Accepted:
+                    mount.setText(editor.field.text())
+            finally:
+                editor.deleteLater()
+        mount_row.addWidget(button("Keyboard", edit_mount))
+        layout.addLayout(mount_row)
         layout.addWidget(button("Choose mounted drive", lambda: self.choose_mount(mount, dialog)))
         layout.addWidget(QLabel("Audio output"))
         audio = QComboBox()

@@ -1,3 +1,16 @@
+# Version 0.3.7
+
+- Added a Keyboard button beside Music drive mount folder in Settings, so a
+  touchscreen can enter paths such as /mnt/discroom-music without a USB keyboard.
+- The separate folder editor includes slash, underscore, hyphen, spaces, Shift,
+  Backspace and Clear, with large keys and controls that fit the Pi screen.
+- Use folder updates the Settings draft; Save still checks the mounted drive
+  before applying it. Cancel leaves the original folder unchanged.
+- Physical keyboards and Choose mounted drive remain available. No new Pi
+  dependencies are required.
+- All 156 automated tests passed in emulated Raspberry Pi OS Bookworm ARM64,
+  including six new touchscreen Settings checks and a 1280 x 720 layout check.
+
 # Version 0.3.6
 
 - Added an optional Now playing screen with full album artwork, track and album

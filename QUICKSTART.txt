@@ -1,4 +1,4 @@
-DISC ROOM — PI BUILD 0.3.6
+DISC ROOM — PI BUILD 0.3.7
 
 Extract the ZIP so the app is in /home/cddigitiser/discroom.
 
@@ -9,6 +9,10 @@ bash install.sh
 python3 launch.py --mount /media/cddigitiser/DA265AA768731CC7
 
 In the app:
+For a new music drive, open Settings → Keyboard beside Music drive mount folder.
+Enter its mount folder (for example /mnt/discroom-music), then Use folder → Save.
+The touchscreen keyboard supports /, -, _, spaces and Shift for capital letters.
+
 1. Settings → Audio output → choose Ugreen/USB DAC → Save.
 2. Library → select a stored album → Play album, if you already have music.
 3. Insert a CD → Copy CD → edit details → Save & Copy.
@@ -44,7 +48,7 @@ UPDATE TESTS:
 
 Delete moves music to Trash. Delete permanently in Trash frees disk space.
 Update an existing installation with Settings → Software updates → Update app.
-You do not need to run install.sh again for v0.3.6.
+You do not need to run install.sh again for v0.3.7.
 
 PUBLIC GITHUB DOWNLOAD (NO PI LOGIN):
 git clone https://github.com/danpidan/discroom.git ~/discroom-git

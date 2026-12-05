@@ -4,7 +4,7 @@ A touchscreen CD player and FLAC music library for Raspberry Pi. Insert a CD,
 choose **Play** or **Copy**, check its album details, and save your music to an
 external drive. Browse, search, play and manage your stored albums in one app.
 
-Current app version: **0.3.6**.
+Current app version: **0.3.7**.
 
 ## Hardware needed
 
@@ -89,12 +89,12 @@ Run as your normal Pi user:
 
 ```sh
 sudo apt install -y git
-git clone --branch v0.3.6 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
+git clone --branch v0.3.7 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
 cd ~/discroom-git
 bash install.sh
 ```
 
-The clone downloads the published **v0.3.6** app. The repository is public, so
+The clone downloads the published **v0.3.7** app. The repository is public, so
 no GitHub login is needed for downloads or updates. `install.sh` installs the
 Python, audio and CD-copying dependencies through apt. It uses sudo for package
 installation; the app itself runs as your ordinary user.
@@ -127,6 +127,9 @@ remote development and troubleshooting release publishing.
 2. For **Music drive mount folder**, select `/mnt/discroom-music` if you followed
    the Lite storage guide. Select the mount folder, rather than its Music subfolder.
    A desktop installation can instead select its existing `/media/...` mount.
+   On a touchscreen, press **Keyboard** beside the folder, enter the path, then
+   press **Use folder**. The keyboard includes `/`, `-`, `_`, spaces and uppercase
+   letters. **Clear** removes the old text; **Cancel** keeps the folder unchanged.
 3. Under **Audio output**, choose the detected output describing your USB DAC.
    Use **Refresh audio outputs** after connecting a DAC if necessary.
 4. Press **Save**.
@@ -273,7 +276,7 @@ the previous version. **Roll back update** selects a previous version for other
 problems; it rolls back app code, rather than music edits or settings history.
 
 For maintainers, the release tag must match `VERSION` in that release's
-`core.py`: `v0.3.6` must contain `VERSION = "0.3.6"`. Upload/commit the code first,
+`core.py`: `v0.3.7` must contain `VERSION = "0.3.7"`. Upload/commit the code first,
 then create the matching new tag. Do not rewrite published tags. Publishing
 requires your GitHub account; see [DEVELOPMENT.md](DEVELOPMENT.md).
 
