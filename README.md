@@ -4,7 +4,7 @@ A touchscreen CD player and FLAC music library for Raspberry Pi. Insert a CD,
 choose **Play** or **Copy**, check its album details, and save your music to an
 external drive. Browse, search, play and manage your stored albums in one app.
 
-Current app version: **0.3.13**.
+Current app version: **0.3.14**.
 
 ## Hardware needed
 
@@ -130,7 +130,7 @@ remote development and troubleshooting release publishing.
    On a touchscreen, press **Keyboard** beside the folder, enter the path, then
    press **Use folder**. The keyboard includes `/`, `-`, `_` and spaces.
    On any touchscreen keyboard, **Shift** capitalises the next letter only.
-   Tap **Shift** again to cancel it.
+   Tap **Shift** again to cancel it. The apostrophe key is beside **L**.
 3. Under **Audio output**, choose the detected output describing your USB DAC.
    Use **Refresh audio outputs** after connecting a DAC if necessary.
 4. Press **Save**.
@@ -174,6 +174,9 @@ playback are hardware-verified; direct CD playback needs its own hardware check.
 2. Review the album artist, title, year, genre and every track title. Internet
    lookup can return the wrong edition or no match; edit any incorrect details.
    You can enter details manually when offline or when no match is found.
+   Tap a field once to highlight its full contents, including spaces. Start
+   typing to replace them or tap again to position the cursor. This works
+   when editing saved albums and tracks too.
 3. Tap **Presets** beside **Genre** to choose Rock, Pop, Dance, Metal, Compilation,
    Comedy, Indie, Jazz, Soul, Classic, Country or Blues. You can also type a
    custom genre. Both options are available when editing a saved album.

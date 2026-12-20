@@ -45,6 +45,7 @@ QPushButton#tile { text-align: left; padding: 0; }
 QPushButton[homeControl="true"] { min-height: 50px; font-size: 20px; padding: 10px 16px; }
 QLineEdit, QComboBox { background: #1b2636; border: 1px solid #3a4860; border-radius: 10px; padding: 10px; min-height: 24px; }
 QLineEdit:focus { border-color: #f4be68; }
+MetadataField, QTableWidget QLineEdit { selection-background-color: #f4be68; selection-color: #171a22; }
 QComboBox QAbstractItemView { selection-background-color: #475268; }
 QScrollArea { border: none; }
 QScrollBar:vertical { background: #152030; width: 14px; }
@@ -201,7 +202,7 @@ class Keyboard(QWidget):
         self.upper = False
         self.keys = []
         key_style = f"padding: 2px; min-height: {46 if path_input else 30}px;"
-        rows = ("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm.,-" + ("/_" if path_input else ""))
+        rows = ("1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm.,-" + ("/_" if path_input else ""))
         for letters in rows:
             row = QHBoxLayout()
             row.setSpacing(3)
@@ -403,6 +404,31 @@ class MountFolderDialog(QDialog):
         self.field.selectAll()
 
 
+class MetadataField(QLineEdit):
+    """Select the existing value on the first tap, then allow precise edits."""
+
+    def __init__(self, text=""):
+        super().__init__(text)
+        self.select_on_tap = True
+        self.textEdited.connect(self.started_editing)
+
+    def started_editing(self):
+        # A hardware keyboard can start editing before the first tap.
+        self.select_on_tap = False
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        self.select_on_tap = True
+
+    def mousePressEvent(self, event):
+        # Qt positions the cursor after focus arrives, so select after the press.
+        super().mousePressEvent(event)
+        if event.button() == Qt.LeftButton and self.select_on_tap:
+            self.started_editing()
+            if event.modifiers() == Qt.NoModifier:
+                self.selectAll()
+
+
 class EditDelegate(QStyledItemDelegate):
     def __init__(self, keyboard, parent):
         super().__init__(parent)
@@ -563,7 +589,7 @@ class MetadataDialog(QDialog):
         for index, (key, label) in enumerate((("artist", "Album artist"), ("album", "Album title"),
                                               ("year", "Year"), ("genre", "Genre"))):
             fields.addWidget(QLabel(label), 0, index)
-            edit = QLineEdit()
+            edit = MetadataField()
             edit.setStyleSheet("min-height: 36px;")
             self.keyboard.watch_field(edit)
             self.inputs[key] = edit
@@ -1283,10 +1309,10 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(dialog)
         layout.addWidget(heading("Edit track", 24))
         layout.addWidget(QLabel("Title"))
-        title = QLineEdit(track.title)
+        title = MetadataField(track.title)
         layout.addWidget(title)
         layout.addWidget(QLabel("Track artist"))
-        artist = QLineEdit(track.artist)
+        artist = MetadataField(track.artist)
         layout.addWidget(artist)
         keyboard = Keyboard()
         keyboard.watch_field(title)

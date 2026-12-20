@@ -31,6 +31,10 @@ class EditGuiTests(qt.GuiTestCase):
         qt.QTest.mouseClick(widget, qt.Qt.LeftButton)
         self.process_events()
 
+    def type_keys(self, keyboard, *labels):
+        for label in labels:
+            self.click(self.button(keyboard, label))
+
     def reopen_and_type_space(self, dialog, keyboard, field, position):
         field.setFocus()
         self.process_events()
@@ -140,7 +144,7 @@ class EditGuiTests(qt.GuiTestCase):
         def edit(dialog):
             genre = dialog.inputs["genre"]
             self.click(genre)
-            genre.selectAll()
+            self.assertEqual(genre.selectedText(), "Jazz")
             for key in ("Shift", "F", "o", "l", "k"):
                 self.click(self.button(dialog.keyboard, key))
             self.assertEqual(genre.text(), "Folk")
@@ -161,6 +165,62 @@ class EditGuiTests(qt.GuiTestCase):
 
         self.drive_modal(self.window.copy_cd, edit)
         self.assertIn("Demo:", self.window.message.text())
+
+    def test_copy_first_tap_selects_all_and_second_tap_places_cursor(self):
+        dialog = qt.discroom.MetadataDialog(self.window.disc, self.window.metadata, [], self.window)
+        dialog.open()
+        self.process_events()
+        for key in ("artist", "album", "year", "genre", "artist"):
+            field = dialog.inputs[key]
+            self.click(field)
+            self.assertEqual(field.selectedText(), self.window.metadata[key])
+        self.type_keys(dialog.keyboard, "Shift", "O", "'", "Shift", "N", "e", "i", "l")
+        self.assertEqual(field.text(), "O'Neil")
+        self.click(dialog.inputs["album"])
+        self.click(field)
+        self.assertEqual(field.selectedText(), "O'Neil")
+        self.click(field)
+        self.assertFalse(field.hasSelectedText())
+        self.type_keys(dialog.keyboard, "l")
+        self.assertEqual(field.text(), "O'Neill")
+        self.click(self.button(dialog, "Cancel"))
+        self.assertEqual(self.window.metadata["artist"], "Mira Vale")
+
+    def test_saved_album_and_track_cell_replace_whole_names(self):
+        def edit(dialog):
+            artist = dialog.inputs["artist"]
+            self.click(artist)
+            self.assertEqual(artist.selectedText(), "Original Artist")
+            qt.QTest.keyClicks(artist, "The O'Neills")
+            table = dialog.table
+            point = table.visualItemRect(table.item(1, 2)).center()
+            qt.QTest.mouseClick(table.viewport(), qt.Qt.LeftButton, pos=point)
+            self.process_events()
+            editor = qt.QApplication.focusWidget()
+            self.assertIsInstance(editor, qt.discroom.QLineEdit)
+            self.assertEqual(editor.selectedText(), "Guest Artist")
+            self.type_keys(dialog.keyboard, "Shift", "D", "'", "a", "r", "c", "y")
+            self.click(self.button(dialog, "Save details"))
+
+        parent = qt.QDialog(self.window)
+        edits = self.submit_edit(lambda: self.window.edit_album(self.album, parent), edit)
+        self.assertEqual([tags["albumartist"] for _, tags in edits], ["The O'Neills"] * 2)
+        self.assertEqual([tags["artist"] for _, tags in edits], ["The O'Neills", "D'arcy"])
+
+    def test_track_first_tap_also_selects_the_initially_focused_title(self):
+        def edit(dialog):
+            title, artist = dialog.findChildren(qt.discroom.QLineEdit)
+            self.click(title)
+            self.assertEqual(title.selectedText(), "FirstSong")
+            qt.QTest.keyClicks(title, "Don't Stop")
+            self.click(artist)
+            self.assertEqual(artist.selectedText(), "Original Artist")
+            qt.QTest.keyClicks(artist, "Another Artist")
+            self.click(self.button(dialog, "Save details"))
+
+        parent = qt.QDialog(self.window)
+        edits = self.submit_edit(lambda: self.window.edit_track(self.album, 0, parent), edit)
+        self.assertEqual(edits, [("/demo/first.flac", {"title": "Don't Stop", "artist": "Another Artist"})])
 
     def test_album_keyboard_reopens_and_keeps_spaces_in_saved_metadata(self):
         parent = qt.QDialog(self.window)

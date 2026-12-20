@@ -1,4 +1,4 @@
-DISC ROOM — PI BUILD 0.3.13
+DISC ROOM — PI BUILD 0.3.14
 
 Extract the ZIP so the app is in /home/cddigitiser/discroom.
 
@@ -13,6 +13,8 @@ For a new music drive, open Settings → Keyboard beside Music drive mount folde
 Enter its mount folder (for example /mnt/discroom-music), then Use folder → Save.
 The folder keyboard supports /, -, _ and spaces.
 On all touchscreen keyboards, Shift capitalises the next letter only.
+The apostrophe key is beside L. Tap an album or track field once to select
+the whole value. Type to replace it, or tap again to position the cursor.
 
 1. Settings → Audio output → choose Ugreen/USB DAC → Save.
 2. Library → select a stored album → Play album, if you already have music.

@@ -124,11 +124,11 @@ class SettingsGuiTests(qt.GuiTestCase):
         keyboard = self.window.keyboard
         shift = self.button(keyboard, "Shift")
         self.click(shift)
-        self.touch_type(keyboard, "1. Ab")
+        self.touch_type(keyboard, "1. 'Ab")
         self.click(shift)
         self.click(shift)
         self.touch_type(keyboard, "c")
-        self.assertEqual(self.window.search.text(), "1. Abc")
+        self.assertEqual(self.window.search.text(), "1. 'Abc")
 
     def test_clear_shift_spaces_underscore_backspace_and_reopen(self):
         editor = qt.discroom.MountFolderDialog("/media/old-drive", self.window)
@@ -139,10 +139,10 @@ class SettingsGuiTests(qt.GuiTestCase):
             self.assertIs(qt.QApplication.focusWidget(), dialog.field)
             self.touch_type(dialog, "/media/")
             self.click(self.button(dialog, "Shift"))
-            self.touch_type(dialog, "Disc room_2")
+            self.touch_type(dialog, "Disc's room_2")
             self.click(self.button(dialog, "Backspace"))
             self.touch_type(dialog, "1")
-            self.assertEqual(dialog.field.text(), "/media/Disc room_1")
+            self.assertEqual(dialog.field.text(), "/media/Disc's room_1")
             self.click(self.button(dialog, "Hide keyboard"))
             self.assertFalse(dialog.keyboard.isVisible())
             self.assertIs(qt.QApplication.focusWidget(), dialog.field)
@@ -150,7 +150,7 @@ class SettingsGuiTests(qt.GuiTestCase):
             self.assertTrue(dialog.keyboard.isVisible())
             dialog.field.setCursorPosition(len(dialog.field.text()))
             self.touch_type(dialog, "/music")
-            self.assertEqual(dialog.field.text(), "/media/Disc room_1/music")
+            self.assertEqual(dialog.field.text(), "/media/Disc's room_1/music")
             self.click(self.button(dialog, "Use folder"))
 
         self.drive_modal(editor.exec_, edit)

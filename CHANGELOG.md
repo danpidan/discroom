@@ -1,3 +1,9 @@
+# Version 0.3.14
+
+- Tap an album or track field once to highlight the entire value. Type to
+  replace it, or tap again to place the cursor for a smaller correction.
+- Added an apostrophe key beside L on all touchscreen keyboards.
+
 # Version 0.3.13
 
 - Choose from 12 genre presets when copying a CD or editing a saved album.
