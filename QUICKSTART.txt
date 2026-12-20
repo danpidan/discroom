@@ -1,4 +1,4 @@
-DISC ROOM — PI BUILD 0.3.9
+DISC ROOM — PI BUILD 0.3.10
 
 Extract the ZIP so the app is in /home/cddigitiser/discroom.
 
@@ -28,6 +28,8 @@ Pi desktop minimizes the app without stopping playback or copying. Select
 Disc Room on the Pi taskbar, then press Full screen to return.
 Settings → Close app exits.
 
+Tap All artists to choose an artist. Use Previous and Next for longer lists.
+Tap the artist name and choose All artists again to clear the artist filter.
 Tap All years to filter by year, or Recently added to change the album order.
 Tap a choice to apply it immediately. Cancel keeps the current selection.
 Shuffle all plays every stored track once in a random order across the library.
@@ -52,7 +54,7 @@ UPDATE TESTS:
 
 Delete moves music to Trash. Delete permanently in Trash frees disk space.
 Update an existing installation with Settings → Software updates → Update app.
-You do not need to run install.sh again for v0.3.9.
+You do not need to run install.sh again for v0.3.10.
 
 PUBLIC GITHUB DOWNLOAD (NO PI LOGIN):
 git clone https://github.com/danpidan/discroom.git ~/discroom-git

@@ -53,6 +53,69 @@ class GenreGuiTests(test_gui.GuiTestCase):
         test_gui.QTest.mouseClick(control, test_gui.Qt.LeftButton)
         self.process_events()
 
+    def test_artist_taps_keep_year_genre_search_and_sort(self):
+        artist = self.window.filters["Artist"]
+        self.set_albums([Album("1", "Night Sky", "A & B", "2024", "Jazz"),
+                         Album("2", "Night Train", "A & B", "2025", "Jazz"),
+                         Album("3", "Night Music", "Ada Grey", "2025", "Jazz"),
+                         Album("4", "Night Bird", "A & B", "2025", "Folk"),
+                         Album("5", "Blue", "A & B", "2025", "Jazz")])
+        self.window.filters["Year"].setCurrentText("2025")
+        self.genre.setCurrentText("Jazz")
+        self.window.search.setText("Night")
+        self.window.sort.setCurrentIndex(2)
+        self.assertEqual(artist.count(), 3)
+        self.tap(self.open_choices(artist, arrow=True), "A && B")
+        self.assertIsNone(self.app.activeModalWidget())
+        self.assertEqual(artist.currentText(), "A & B")
+        self.assertEqual(self.album_titles(), ["Night Train"])
+        self.tap(self.open_choices(artist), "Cancel")
+        self.assertEqual(artist.currentText(), "A & B")
+        self.tap(self.open_choices(artist), "All artists")
+        self.assertEqual(artist.currentIndex(), 0)
+        self.assertEqual(self.album_titles(), ["Night Music", "Night Train"])
+
+    def test_artist_pages_reopen_on_selection_and_survive_a_rescan(self):
+        artist = self.window.filters["Artist"]
+        albums = [Album(str(i), f"Record {i}", f"Artist {i:02d}") for i in range(23)]
+        self.set_albums(albums)
+        dialog = self.open_choices(artist)
+        self.assertLessEqual(len(dialog.findChildren(test_gui.QPushButton)), 14)
+        self.tap(dialog, "Next")
+        self.tap(dialog, "Next")
+        self.tap(dialog, "Artist 22")
+        self.assertEqual(self.album_titles(), ["Record 22"])
+        dialog = self.open_choices(artist)
+        self.assertTrue(any(b.isVisible() and b.text() == "Artist 22" and b.isChecked()
+                            for b in dialog.findChildren(test_gui.QPushButton)))
+        self.tap(dialog, "Previous")
+        self.set_albums(albums[1:])
+        self.assertEqual(artist.currentText(), "Artist 22")
+        self.tap(dialog, "Artist 11")
+        self.assertEqual(self.album_titles(), ["Record 11"])
+        dialog = self.open_choices(artist)
+        self.set_albums(albums[12:])
+        self.tap(dialog, "Artist 11")
+        self.assertEqual(artist.currentText(), "All artists")
+        self.assertEqual(len(self.album_titles()), 11)
+
+    def test_artist_long_and_empty_names_fit_the_touchscreen(self):
+        artist = self.window.filters["Artist"]
+        long_name = "The International Orchestra " * 7 + "Live"
+        self.set_albums([Album("a", "Live", long_name), Album("b", "Studio", "a-ha")])
+        dialog = self.open_choices(artist)
+        self.assertEqual(artist.itemText(1), "a-ha")
+        target = next(b for b in dialog.findChildren(test_gui.QPushButton) if b.accessibleName() == long_name)
+        self.assertLess(len(target.text()), len(long_name))
+        self.tap(dialog, target.text())
+        self.assertEqual(artist.currentText(), long_name)
+        self.assertEqual(self.album_titles(), ["Live"])
+        self.assertLessEqual(self.window.width(), 1280)
+        self.set_albums([])
+        self.tap(self.open_choices(artist), "All artists")
+        self.assertEqual(artist.currentIndex(), 0)
+        self.assertEqual(self.album_titles(), [])
+
     def test_single_taps_filter_and_sort_without_losing_year(self):
         year = self.window.filters["Year"]
         sort = self.window.sort

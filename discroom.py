@@ -162,70 +162,44 @@ class Keyboard(QWidget):
 class LibraryChoice(QComboBox):
     """Keep the library's combo model, but use ordinary touch buttons for selection."""
 
-    def __init__(self, title, *, years=False):
+    def __init__(self, title, *, field=None):
         super().__init__()
         self.setAccessibleName(title)
-        self.years = years
+        self.field = field
+        if field == "Artist":
+            # Keep long artist names from widening the entire filter row.
+            self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            self.setMinimumContentsLength(10)
 
     def showPopup(self):
-        # A separate Qt popup can lose a touchscreen tap on the Pi. Use the
-        # same window-modal controls as the Settings keyboard instead.
+        # A separate Qt popup can lose a touchscreen tap on the Pi.
         dialog = QDialog(self.window())
         dialog.setAttribute(Qt.WA_DeleteOnClose)
         dialog.setWindowTitle(self.accessibleName())
-        dialog.setMinimumWidth(540 if self.years else 400)
+        dialog.setMinimumWidth({"Artist": 920, "Year": 540}.get(self.field, 400))
         layout = QVBoxLayout(dialog)
         layout.addWidget(heading(self.accessibleName(), 24))
 
-        def choose(text):
-            # A background scan may have inserted or removed years since opening.
-            self.setCurrentText(text)
+        def choose(index):
+            if index >= 0:
+                self.setCurrentIndex(index)
             dialog.accept()
 
         def option(index):
-            text = self.itemText(index)
             selected = index == self.currentIndex()
-            control = button(text, lambda checked: choose(text), primary=selected)
+            control = button(self.itemText(index), lambda: choose(index), primary=selected)
             control.setAutoDefault(False)
             if selected:
                 control.setFocus()
             return control
 
-        if self.years:
-            # Keep All years and Cancel in reach, even with decades of albums.
+        if self.field:
             layout.addWidget(option(0))
-            if self.count() == 1:
-                layout.addWidget(QLabel("No albums have a year yet."))
+            if self.count() > 1:
+                self.add_filter_pages(layout, choose)
             else:
-                pages = QStackedWidget()
-                layout.addWidget(pages)
-                per_page = 20
-                for start in range(1, self.count(), per_page):
-                    page = QWidget()
-                    grid = QGridLayout(page)
-                    grid.setContentsMargins(0, 0, 0, 0)
-                    pages.addWidget(page)
-                    for index in range(start, min(start + per_page, self.count())):
-                        grid.addWidget(option(index), *divmod(index - start, 4))
-                if pages.count() > 1:
-                    navigation = QHBoxLayout()
-                    previous = button("Previous", lambda: pages.setCurrentIndex(pages.currentIndex() - 1))
-                    next_page = button("Next", lambda: pages.setCurrentIndex(pages.currentIndex() + 1))
-                    number = QLabel()
-                    number.setAlignment(Qt.AlignCenter)
-                    navigation.addWidget(previous)
-                    navigation.addWidget(number)
-                    navigation.addWidget(next_page)
-                    layout.addLayout(navigation)
-
-                    def update_page(position):
-                        previous.setEnabled(position > 0)
-                        next_page.setEnabled(position + 1 < pages.count())
-                        number.setText(f"{position + 1} / {pages.count()}")
-
-                    pages.setCurrentIndex(max(0, self.currentIndex() - 1) // per_page)
-                    pages.currentChanged.connect(update_page)
-                    update_page(pages.currentIndex())
+                message = "No artists in the library yet." if self.field == "Artist" else "No albums have a year yet."
+                layout.addWidget(QLabel(message))
         else:
             for index in range(self.count()):
                 layout.addWidget(option(index))
@@ -235,6 +209,64 @@ class LibraryChoice(QComboBox):
         layout.addWidget(cancel)
         dialog.finished.connect(self.hidePopup)
         dialog.open()
+
+    def add_filter_pages(self, layout, choose):
+        # Snapshot labels, not row numbers. A rescan can change the model while
+        # the picker is open. Resolve a tap against the current data instead.
+        labels = [self.itemText(i) for i in range(1, self.count())]
+        selected = self.currentData()
+        columns = 2 if self.field == "Artist" else 4
+        per_page = columns * 5
+        last_page = (len(labels) - 1) // per_page
+        page = max(0, self.currentIndex() - 1) // per_page
+        grid = QGridLayout()
+        layout.addLayout(grid)
+        for col in range(columns):
+            grid.setColumnStretch(col, 1)
+
+        # Only one page of buttons is needed even for thousands of artists.
+        controls = []
+        for slot in range(min(per_page, len(labels))):
+            control = button("")
+            control.setAutoDefault(False)
+            control.setCheckable(True)
+            control.setStyleSheet("QPushButton:checked { background: #f4be68; color: #171a22; }")
+            control.clicked.connect(lambda checked, i=slot: choose(self.findData(labels[page * per_page + i])))
+            grid.addWidget(control, *divmod(slot, columns))
+            controls.append(control)
+
+        def show_page(position):
+            nonlocal page
+            page = position
+            for slot, control in enumerate(controls):
+                index = page * per_page + slot
+                control.setVisible(index < len(labels))
+                if index >= len(labels):
+                    continue
+                name = labels[index]
+                control.setAccessibleName(name)
+                control.setToolTip(name)
+                caption = control.fontMetrics().elidedText(name, Qt.ElideMiddle, 400)
+                control.setText(caption.replace("&", "&&"))
+                control.setChecked(name == selected)
+                if control.isChecked():
+                    control.setFocus()
+            if last_page:
+                previous.setEnabled(page > 0)
+                next_page.setEnabled(page < last_page)
+                number.setText(f"{page + 1} / {last_page + 1}")
+
+        if last_page:
+            navigation = QHBoxLayout()
+            previous = button("Previous", lambda: show_page(page - 1))
+            next_page = button("Next", lambda: show_page(page + 1))
+            number = QLabel()
+            number.setAlignment(Qt.AlignCenter)
+            navigation.addWidget(previous)
+            navigation.addWidget(number)
+            navigation.addWidget(next_page)
+            layout.addLayout(navigation)
+        show_page(page)
 
 
 class MountFolderDialog(QDialog):
@@ -600,7 +632,7 @@ class MainWindow(QMainWindow):
         filters = QHBoxLayout()
         self.filters = {}
         for name in ("Artist", "Genre", "Year"):
-            combo = LibraryChoice("Filter by year", years=True) if name == "Year" else QComboBox()
+            combo = QComboBox() if name == "Genre" else LibraryChoice(f"Filter by {name.lower()}", field=name)
             combo.addItem(f"All {name.lower()}s")
             combo.currentIndexChanged.connect(self.render_albums)
             filters.addWidget(combo)
@@ -887,7 +919,7 @@ class MainWindow(QMainWindow):
     def update_filters(self):
         self.playback_albums = {track.path: album for album in self.albums for track in album.tracks}
         for name, combo in self.filters.items():
-            previous = combo.currentData() if name == "Genre" else combo.currentText()
+            previous = combo.currentData()
             attr = name.lower()
             combo.blockSignals(True)
             combo.clear()
@@ -900,13 +932,12 @@ class MainWindow(QMainWindow):
                         genres.setdefault(label.casefold(), label)
                 for key in sorted(genres):
                     combo.addItem(genres[key], key)
-                if previous is not None:
-                    combo.setCurrentIndex(max(0, combo.findData(previous)))
             else:
-                values = sorted({getattr(album, attr) for album in self.albums if getattr(album, attr)})
-                combo.addItems(values)
-                if previous in values:
-                    combo.setCurrentText(previous)
+                values = {getattr(album, attr) for album in self.albums if getattr(album, attr)}
+                for value in sorted(values, key=lambda text: (text.casefold(), text)):
+                    combo.addItem(value, value)
+            if previous is not None:
+                combo.setCurrentIndex(max(0, combo.findData(previous)))
             combo.blockSignals(False)
         self.update_now_playing()
 

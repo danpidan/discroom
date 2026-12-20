@@ -1,3 +1,12 @@
+# Version 0.3.10
+
+- All artists now opens a touchscreen picker with large, single-tap buttons.
+  Browse ten artists per page with Previous and Next. The picker reopens on
+  the selected artist's page and highlights the current choice.
+- All artists clears just the artist filter. Cancel keeps the selection.
+- Long names are shortened on buttons while filtering uses the full artist name.
+  Artist and year pickers reuse one page of buttons for larger libraries.
+
 # Version 0.3.9
 
 - Replaced the popup lists for All years and Recently added with large buttons

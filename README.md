@@ -4,7 +4,7 @@ A touchscreen CD player and FLAC music library for Raspberry Pi. Insert a CD,
 choose **Play** or **Copy**, check its album details, and save your music to an
 external drive. Browse, search, play and manage your stored albums in one app.
 
-Current app version: **0.3.9**.
+Current app version: **0.3.10**.
 
 ## Hardware needed
 
@@ -89,12 +89,12 @@ Run as your normal Pi user:
 
 ```sh
 sudo apt install -y git
-git clone --branch v0.3.9 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
+git clone --branch v0.3.10 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
 cd ~/discroom-git
 bash install.sh
 ```
 
-The clone downloads the published **v0.3.9** app. The repository is public, so
+The clone downloads the published **v0.3.10** app. The repository is public, so
 no GitHub login is needed for downloads or updates. `install.sh` installs the
 Python, audio and CD-copying dependencies through apt. It uses sudo for package
 installation; the app itself runs as your ordinary user.
@@ -186,7 +186,10 @@ of an already stored album/disc, give it a distinct album title.
 
 - Type an artist, album or track title into **Search**. **Keyboard** opens the
   app's touchscreen keyboard.
-- Use the artist and genre filters or **Favourites** to narrow the list.
+- Tap **All artists** and choose an artist. Use **Previous** and **Next** to
+  browse names alphabetically. Tap the selected artist and choose **All artists**
+  to clear just that filter. **Cancel** keeps your selection.
+- Use the genre filter or **Favourites** to narrow the list further.
 - Tap **All years** and choose a year. Use **Previous** and **Next** for long
   lists. Tap the year again and choose **All years** to clear the filter.
 - Tap **Recently added** to sort by artist, album title or year. The highlighted
@@ -280,7 +283,7 @@ the previous version. **Roll back update** selects a previous version for other
 problems; it rolls back app code, rather than music edits or settings history.
 
 For maintainers, the release tag must match `VERSION` in that release's
-`core.py`: `v0.3.9` must contain `VERSION = "0.3.9"`. Upload/commit the code first,
+`core.py`: `v0.3.10` must contain `VERSION = "0.3.10"`. Upload/commit the code first,
 then create the matching new tag. Do not rewrite published tags. Publishing
 requires your GitHub account; see [DEVELOPMENT.md](DEVELOPMENT.md).
 
