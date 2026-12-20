@@ -1,3 +1,13 @@
+# Version 0.3.8
+
+- Disc Room automatically scales text, buttons, keyboards and playback controls
+  to 150% on unscaled displays of 1920 × 1080 or larger. Smaller displays and
+  existing Qt scale settings keep their current scale.
+- Album covers render from the original artwork at the display's pixel density.
+- More compact library cards keep the first row of Open album buttons in view.
+- Added tests for scaling, startup arguments and album button visibility.
+  No new Pi dependencies are required.
+
 # Version 0.3.7
 
 - Added a Keyboard button beside Music drive mount folder in Settings, so a

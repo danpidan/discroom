@@ -1,4 +1,4 @@
-DISC ROOM — PI BUILD 0.3.7
+DISC ROOM — PI BUILD 0.3.8
 
 Extract the ZIP so the app is in /home/cddigitiser/discroom.
 
@@ -22,6 +22,8 @@ Run windowed first. To use fullscreen later:
 python3 launch.py --fullscreen
 
 The Full screen / Windowed button and F11 toggle fullscreen. Escape leaves it.
+Disc Room automatically scales the controls to 150% on a 1920 x 1080 screen.
+Smaller displays and existing Qt scale settings keep their current scale.
 Pi desktop minimizes the app without stopping playback or copying. Select
 Disc Room on the Pi taskbar, then press Full screen to return.
 Settings → Close app exits.
@@ -48,7 +50,7 @@ UPDATE TESTS:
 
 Delete moves music to Trash. Delete permanently in Trash frees disk space.
 Update an existing installation with Settings → Software updates → Update app.
-You do not need to run install.sh again for v0.3.7.
+You do not need to run install.sh again for v0.3.8.
 
 PUBLIC GITHUB DOWNLOAD (NO PI LOGIN):
 git clone https://github.com/danpidan/discroom.git ~/discroom-git

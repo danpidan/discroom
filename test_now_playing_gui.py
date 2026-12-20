@@ -163,9 +163,10 @@ class NowPlayingGuiTests(qt.GuiTestCase):
         self.process_events()
         rendered = cover.grab().toImage()
         # Cropping the 3:1 image into a square loses these green outer edges.
-        self.assertEqual(rendered.pixelColor(10, 150), QColor("green"))
-        self.assertEqual(rendered.pixelColor(290, 150), QColor("green"))
-        self.assertEqual(rendered.pixelColor(150, 150), QColor("white"))
+        mid = rendered.height() // 2
+        self.assertEqual(rendered.pixelColor(10, mid), QColor("green"))
+        self.assertEqual(rendered.pixelColor(rendered.width() - 10, mid), QColor("green"))
+        self.assertEqual(rendered.pixelColor(rendered.width() // 2, mid), QColor("white"))
 
     def test_long_metadata_does_not_push_controls_off_1280_by_720_screen(self):
         album = qt.Album("long", "An album with a much longer title than the usual collection entry",

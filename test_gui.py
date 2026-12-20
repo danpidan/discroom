@@ -1,4 +1,4 @@
-"""Real, offscreen Qt checks for the 1280 x 720 touchscreen interface.
+"""Real, offscreen Qt checks for the 1280 x 720 logical touchscreen layout.
 
 These tests use demo data and never access a CD, music drive, DAC or settings.
 Linux CI installs the normal application dependencies. Platforms without Qt or
@@ -25,6 +25,38 @@ else:
     import discroom
     from core import Album, Track, default_config
     from player import SeekSlider
+
+
+@unittest.skipUnless(GUI_AVAILABLE, GUI_UNAVAILABLE)
+class DisplayScalingTests(unittest.TestCase):
+    def test_full_hd_keeps_startup_arguments_and_scales_once(self):
+        with patch("discroom.QApplication") as qt, patch("discroom.os.execve") as restart, \
+                patch.dict(os.environ, {"DISCROOM_LAUNCHER": "1"}, clear=True), \
+                patch("sys.argv", ["discroom.py", "--fullscreen", "--ready-file", "marker"]) as argv:
+            screen = qt.return_value.primaryScreen.return_value
+            screen.size.return_value = QSize(1920, 1080)
+            screen.devicePixelRatio.return_value = 1
+            discroom.create_application()
+            restart.assert_called_once_with(discroom.sys.executable, [discroom.sys.executable, *argv],
+                                            {"DISCROOM_LAUNCHER": "1", "QT_SCALE_FACTOR": "1.5"})
+            os.environ["QT_SCALE_FACTOR"] = "1.5"
+            self.assertIs(discroom.create_application(), qt.return_value)
+            self.assertEqual(restart.call_count, 1)
+
+    def test_keeps_smaller_screens_and_existing_scaling(self):
+        for width, height, ratio, env in (
+            (1280, 720, 1, {}), (1920, 1000, 1, {}), (1600, 1080, 1, {}),
+            (1920, 1080, 2, {}), (1920, 1080, 1, {"QT_SCALE_FACTOR": "1"}),
+            (1920, 1080, 1, {"QT_SCREEN_SCALE_FACTORS": "1.25"}),
+        ):
+            with self.subTest(size=(width, height), ratio=ratio, env=env), \
+                    patch("discroom.QApplication") as qt, patch("discroom.os.execve") as restart, \
+                    patch.dict(os.environ, env, clear=True):
+                screen = qt.return_value.primaryScreen.return_value
+                screen.size.return_value = QSize(width, height)
+                screen.devicePixelRatio.return_value = ratio
+                self.assertIs(discroom.create_application(), qt.return_value)
+                restart.assert_not_called()
 
 
 class GuiTestCase(unittest.TestCase):
@@ -67,6 +99,8 @@ class DiscRoomGuiTests(GuiTestCase):
 
     def test_home_fits_1280_by_720_and_uses_large_buttons(self):
         self.assertEqual(self.window.size(), QSize(1280, 720))
+        if self.window.devicePixelRatioF() == 1.5:
+            self.assertEqual(self.window.grab().size(), QSize(1920, 1080))
         minimum = self.window.minimumSizeHint()
         self.assertLessEqual(minimum.width(), 1280)
         self.assertLessEqual(minimum.height(), 720)
@@ -79,6 +113,15 @@ class DiscRoomGuiTests(GuiTestCase):
                 self.assertGreaterEqual(control.minimumHeight(), 72)
         for control in self.window.keyboard.findChildren(QPushButton):
             self.assertFalse(control.property("homeControl"))
+
+    def test_first_row_of_album_buttons_fits_without_scrolling(self):
+        viewport = self.window.scroll.viewport()
+        for column in range(2):
+            card = self.window.grid.itemAtPosition(0, column).widget()
+            button = card.findChild(QPushButton)
+            self.assertTrue(button.isVisible())
+            for point in (button.rect().topLeft(), button.rect().bottomRight()):
+                self.assertTrue(viewport.rect().contains(button.mapTo(viewport, point)))
 
     def test_keyboard_keeps_window_and_transport_inside_720_pixels(self):
         original_size = self.window.size()

@@ -4,7 +4,7 @@ A touchscreen CD player and FLAC music library for Raspberry Pi. Insert a CD,
 choose **Play** or **Copy**, check its album details, and save your music to an
 external drive. Browse, search, play and manage your stored albums in one app.
 
-Current app version: **0.3.7**.
+Current app version: **0.3.8**.
 
 ## Hardware needed
 
@@ -15,7 +15,7 @@ Current app version: **0.3.7**.
 | microSD card | 16GB or larger; 32GB is a practical choice for the OS and app. |
 | USB CD drive | A Linux-compatible drive that reads audio CDs and supports software eject. A Verbatim USB drive has been tested. |
 | Music storage | An external USB HDD/SSD, or a SATA drive with a USB adapter. Use an existing formatted partition with enough free space. |
-| Display | An HDMI monitor or compatible Pi touchscreen. The layout targets **1280 × 720 landscape**. A portrait display, such as Touch Display 2, needs landscape rotation. |
+| Display | An HDMI monitor or compatible Pi touchscreen in landscape. Disc Room uses **150% scaling at 1920 × 1080** or larger and keeps the original layout at 1280 × 720. Existing Qt scale settings take precedence. |
 | USB DAC and speakers | A Linux-compatible USB audio DAC, plus headphones or an amplifier/powered speakers. A Ugreen USB-to-3.5mm DAC has been tested. |
 | USB power | A powered USB hub is recommended when running a CD drive and mechanical HDD together. Power the Pi from its own suitable supply. |
 | Network | Ethernet or Wi-Fi for installation, metadata/cover lookup and updates. Stored music can play offline. |
@@ -89,12 +89,12 @@ Run as your normal Pi user:
 
 ```sh
 sudo apt install -y git
-git clone --branch v0.3.7 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
+git clone --branch v0.3.8 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
 cd ~/discroom-git
 bash install.sh
 ```
 
-The clone downloads the published **v0.3.7** app. The repository is public, so
+The clone downloads the published **v0.3.8** app. The repository is public, so
 no GitHub login is needed for downloads or updates. `install.sh` installs the
 Python, audio and CD-copying dependencies through apt. It uses sudo for package
 installation; the app itself runs as your ordinary user.
@@ -276,7 +276,7 @@ the previous version. **Roll back update** selects a previous version for other
 problems; it rolls back app code, rather than music edits or settings history.
 
 For maintainers, the release tag must match `VERSION` in that release's
-`core.py`: `v0.3.7` must contain `VERSION = "0.3.7"`. Upload/commit the code first,
+`core.py`: `v0.3.8` must contain `VERSION = "0.3.8"`. Upload/commit the code first,
 then create the matching new tag. Do not rewrite published tags. Publishing
 requires your GitHub account; see [DEVELOPMENT.md](DEVELOPMENT.md).
 

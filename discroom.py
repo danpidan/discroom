@@ -216,7 +216,7 @@ class Cover(QWidget):
         super().__init__()
         self.full_cover = full_cover
         self.set_album(album)
-        self.setMinimumHeight(140)
+        self.setMinimumHeight(140 if full_cover else 128)
         self.setMaximumHeight(190 if not full_cover else 16777215)
 
     def set_album(self, album):
@@ -232,9 +232,13 @@ class Cover(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         if not self.pixmap.isNull():
-            pixmap = self.pixmap.scaled(self.size(), Qt.KeepAspectRatio if self.full_cover else
-                                       Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
-            painter.drawPixmap((self.width() - pixmap.width()) // 2, (self.height() - pixmap.height()) // 2, pixmap)
+            # Draw from the original artwork at the display's full pixel density.
+            mode = Qt.KeepAspectRatio if self.full_cover else Qt.KeepAspectRatioByExpanding
+            target = self.rect()
+            target.setSize(self.pixmap.size().scaled(self.size(), mode))
+            target.moveCenter(self.rect().center())
+            painter.setRenderHint(QPainter.SmoothPixmapTransform)
+            painter.drawPixmap(target, self.pixmap)
             return
         seed = hashlib.sha256(self.album.key.encode()).digest()
         gradient = QLinearGradient(0, 0, self.width(), self.height())
@@ -532,6 +536,7 @@ class MainWindow(QMainWindow):
         self.scroll.setWidgetResizable(True)
         self.grid_widget = QWidget()
         self.grid = QGridLayout(self.grid_widget)
+        self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(16)
         self.grid.setAlignment(Qt.AlignTop)
         self.scroll.setWidget(self.grid_widget)
@@ -862,6 +867,7 @@ class MainWindow(QMainWindow):
             tile.setMinimumWidth(160)
             layout = QVBoxLayout(tile)
             layout.setContentsMargins(10, 10, 10, 10)
+            layout.setSpacing(4)
             art = Cover(album)
             art.mousePressEvent = lambda event, item=album: self.open_album(item)
             layout.addWidget(art)
@@ -1661,6 +1667,19 @@ class MainWindow(QMainWindow):
         event.accept()
 
 
+def create_application():
+    """Keep the 1280 × 720 touch layout on a Full HD display."""
+    app = QApplication(sys.argv[:1])
+    screen = app.primaryScreen()
+    # Qt 5 reads QT_SCALE_FACTOR at startup. Re-exec once, before opening a
+    # window or the music drive, keeping the launcher's PID and ready-file.
+    if (screen and screen.devicePixelRatio() == 1
+            and screen.size().width() >= 1920 and screen.size().height() >= 1080
+            and "QT_SCALE_FACTOR" not in os.environ and "QT_SCREEN_SCALE_FACTORS" not in os.environ):
+        os.execve(sys.executable, [sys.executable, *sys.argv], dict(os.environ, QT_SCALE_FACTOR="1.5"))
+    return app
+
+
 def main():
     parser = argparse.ArgumentParser(description="Disc Room touchscreen music library")
     parser.add_argument("--mount", help="Existing HDD/SSD mount folder; creates only DiscRoom/Music inside it")
@@ -1669,7 +1688,7 @@ def main():
     parser.add_argument("--screenshot", help="Save a demo screenshot and exit (requires --demo)")
     parser.add_argument("--ready-file", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    app = QApplication(sys.argv[:1])
+    app = create_application()
     app.setStyle("Fusion")
     app.setStyleSheet(STYLE)
     config = load_config() if not args.demo else __import__('core').default_config()
