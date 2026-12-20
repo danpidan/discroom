@@ -4,7 +4,7 @@ A touchscreen CD player and FLAC music library for Raspberry Pi. Insert a CD,
 choose **Play** or **Copy**, check its album details, and save your music to an
 external drive. Browse, search, play and manage your stored albums in one app.
 
-Current app version: **0.3.11**.
+Current app version: **0.3.12**.
 
 ## Hardware needed
 
@@ -217,6 +217,16 @@ from **0 to 1 TB** (decimal). Its label shows used/free space, including other
 files and the app's Trash. A smaller partition still uses the fixed 1 TB scale;
 the tooltip shows its actual capacity. A disconnected drive shows unavailable
 usage. Home-screen buttons are at least 72 pixels high for touch use.
+
+### Selection panels and notifications
+
+The background blurs while a selection panel or notification is open.
+Closing the panel brings the previous screen back into focus. Music and CD
+copying continue in the background.
+
+Notifications with just **OK**, including **Copy complete**, close automatically
+after 10 seconds. Tap **OK** to dismiss one sooner. Selection panels and
+questions about deleting music, restarting or shutting down wait for your input.
 
 ### Now playing
 

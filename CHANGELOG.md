@@ -1,3 +1,11 @@
+# Version 0.3.12
+
+- Added a frosted background behind selection panels, dialogs and notifications.
+  Closing a nested panel brings the previous one back into focus.
+- Notifications with only an OK button, including Copy complete, close after
+  10 seconds. Tap OK to dismiss one sooner. Confirmations for deleting music,
+  restarting or shutting down still wait for an answer.
+
 # Version 0.3.11
 
 - All genres now has large buttons, ten choices per page and a highlighted

@@ -15,7 +15,7 @@ try:
     from PyQt5.QtCore import QEvent, QPoint, QPointF, QSize, Qt, QTimer
     from PyQt5.QtGui import QMouseEvent
     from PyQt5.QtTest import QTest
-    from PyQt5.QtWidgets import QApplication, QDialog, QListWidget, QPushButton
+    from PyQt5.QtWidgets import QApplication, QDialog, QListWidget, QMessageBox, QPushButton
 except ImportError as exc:
     GUI_AVAILABLE = False
     GUI_UNAVAILABLE = f"Real GUI tests require PyQt5 and Linux fcntl: {exc}"
@@ -209,6 +209,117 @@ class DiscRoomGuiTests(GuiTestCase):
         self.assertTrue(self.window.isMinimized())
         self.assertTrue(self.window.player.control.isRunning())
         self.assertIn("Full screen", self.window.message.text())
+
+    def test_filter_blurs_the_window_and_restores_it_on_selection_or_escape(self):
+        effects = self.window.dialog_effects
+        for picker in [*self.window.filters.values(), self.window.sort]:
+            picker.showPopup()
+            self.process_events()
+            dialog = self.app.activeModalWidget()
+            self.assertIsInstance(dialog, QDialog)
+            self.assertEqual(set(effects.backdrops), {self.window})
+            overlay = effects.backdrops[self.window]
+            self.assertTrue(overlay.isVisible())
+            self.assertEqual(overlay.geometry(), self.window.rect())
+            self.assertFalse(overlay.image.isNull())
+            self.assertLess(overlay.image.width(), self.window.width())
+            self.assertFalse(effects.timers)
+            if picker is self.window.filters["Genre"]:
+                self.window.resize(1300, 730)
+                self.process_events()
+                self.assertEqual(overlay.geometry(), self.window.rect())
+                jazz = next(b for b in dialog.findChildren(QPushButton) if b.text() == "Jazz")
+                QTest.mouseClick(jazz, Qt.LeftButton)
+                self.assertEqual(picker.currentText(), "Jazz")
+            else:
+                QTest.keyClick(dialog, Qt.Key_Escape)
+            self.process_events()
+            self.assertFalse(effects.backdrops)
+            self.assertEqual(effects.windows, [self.window])
+
+    def test_nested_dialog_restores_the_previous_panel_and_ignores_other_windows(self):
+        effects = self.window.dialog_effects
+        unrelated = QDialog()
+        unrelated.show()
+        self.addCleanup(unrelated.close)
+        self.assertFalse(effects.backdrops)
+        outer, inner = QDialog(self.window), QDialog(self.window)
+        outer.open()
+        inner.open()
+        self.assertEqual(set(effects.backdrops), {self.window, outer})
+        inner.reject()
+        self.assertEqual(set(effects.backdrops), {self.window})
+        outer.accept()
+        self.assertFalse(effects.backdrops)
+
+    def test_copy_notification_times_out_via_ok_without_closing_the_picker(self):
+        self.window.filters["Artist"].showPopup()
+        self.process_events()
+        picker = self.app.activeModalWidget()
+        effects = self.window.dialog_effects
+        captured = {}
+
+        def inspect():
+            box = self.app.activeModalWidget()
+            timer = effects.timers.get(box)
+            if timer:
+                captured["interval"] = timer.interval()
+                captured["covered"] = set(effects.backdrops)
+                timer.start(50)
+
+        watchdog = QTimer(self.window)
+        watchdog.setSingleShot(True)
+        watchdog.timeout.connect(lambda: self.app.activeModalWidget().reject())
+        watchdog.start(3000)
+        QTimer.singleShot(0, inspect)
+        try:
+            result = QMessageBox.information(self.window, "Copy complete", "Album saved successfully. CD ejected.")
+        finally:
+            watchdog.stop()
+        self.assertEqual(captured, {"interval": 10_000, "covered": {self.window, picker}})
+        self.assertEqual(result, QMessageBox.Ok)
+        self.assertEqual(set(effects.backdrops), {self.window})
+        self.assertIs(self.app.activeModalWidget(), picker)
+        self.assertFalse(effects.timers)
+        picker.reject()
+        self.assertFalse(effects.backdrops)
+
+    def test_dismissing_a_notice_early_cannot_answer_a_later_confirmation(self):
+        effects = self.window.dialog_effects
+        notice = QMessageBox(QMessageBox.Warning, "Playback", "Choose a device.", QMessageBox.Ok, self.window.player)
+        notice.open()
+        timer = effects.timers[notice]
+        self.assertEqual(timer.interval(), 10_000)
+        timer.start(60)
+        QTest.mouseClick(notice.button(QMessageBox.Ok), Qt.LeftButton)
+        self.assertFalse(effects.timers)
+        self.assertFalse(effects.backdrops)
+        for icon, buttons in [(QMessageBox.Question, QMessageBox.Yes | QMessageBox.No),
+                              (QMessageBox.Warning, QMessageBox.Ok | QMessageBox.Cancel),
+                              (QMessageBox.Critical, QMessageBox.Ok)]:
+            prompt = QMessageBox(icon, "Check", "Continue?", buttons, self.window)
+            prompt.open()
+            QTest.qWait(90)
+            self.assertTrue(prompt.isVisible())
+            self.assertFalse(effects.timers)
+            self.assertIn(self.window, effects.backdrops)
+            prompt.reject()
+        self.assertFalse(effects.backdrops)
+
+    def test_notice_expiring_under_a_newer_dialog_does_not_uncover_the_library(self):
+        effects = self.window.dialog_effects
+        notice = QMessageBox(QMessageBox.Information, "Music library", "Saved.", QMessageBox.Ok, self.window)
+        notice.open()
+        panel = QDialog(self.window)
+        panel.open()
+        self.assertEqual(set(effects.backdrops), {self.window, notice})
+        effects.timers[notice].start(30)
+        QTest.qWait(120)
+        self.assertFalse(notice.isVisible())
+        self.assertTrue(panel.isVisible())
+        self.assertEqual(set(effects.backdrops), {self.window})
+        panel.reject()
+        self.assertFalse(effects.backdrops)
 
 
 @unittest.skipUnless(GUI_AVAILABLE, GUI_UNAVAILABLE)

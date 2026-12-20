@@ -12,7 +12,7 @@ import tempfile
 import threading
 import uuid
 
-from PyQt5.QtCore import Qt, QEvent, QProcess, QThread, QTimer, QSize, pyqtSignal
+from PyQt5.QtCore import Qt, QEvent, QObject, QProcess, QThread, QTimer, QSize, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QLinearGradient, QPainter, QPixmap
 from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog,
                             QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -81,6 +81,98 @@ def heading(text, size=26):
 def clock(seconds):
     seconds = int(seconds or 0)
     return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+class FrostedBackdrop(QWidget):
+    """Keep a small, softened snapshot while the window underneath is busy."""
+
+    def __init__(self, window):
+        # Capture before adding the overlay. Smooth downsampling and filtered
+        # enlargement blur the large display without a live full-screen effect.
+        image = window.grab().toImage()
+        super().__init__(window)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
+        self.setGeometry(window.rect())
+        self.image = image.scaled(max(1, window.width() // 12), max(1, window.height() // 12),
+                                  Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+        self.image.setDevicePixelRatio(1)
+        self.show()
+        self.raise_()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        painter.drawImage(self.rect(), self.image)
+        tint = QLinearGradient(0, 0, 0, self.height())
+        tint.setColorAt(0, QColor(34, 50, 72, 100))
+        tint.setColorAt(1, QColor(7, 15, 28, 145))
+        painter.fillRect(self.rect(), tint)
+
+
+class DialogEffects(QObject):
+    """Manage the windows covered by Disc Room dialogs, including nested ones."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.windows = [window]
+        self.backdrops = {}
+        self.timers = {}
+        QApplication.instance().installEventFilter(self)
+
+    def belongs_to_window(self, widget):
+        while widget is not None:
+            if widget is self.parent():
+                return True
+            widget = widget.parentWidget()
+        return False
+
+    def eventFilter(self, widget, event):
+        kind = event.type()
+        if kind == QEvent.Resize and widget in self.backdrops:
+            self.backdrops[widget].setGeometry(widget.rect())
+        elif kind == QEvent.Show and isinstance(widget, QWidget) and widget.isWindow():
+            picker = widget.windowType() == Qt.Popup and isinstance(widget.parentWidget(), QComboBox)
+            if (isinstance(widget, QDialog) or picker) and widget not in self.windows and self.belongs_to_window(widget):
+                # Some nested dialogs are siblings, so use the actual open order.
+                previous = self.windows[-1]
+                self.windows.append(widget)
+                if previous.isVisible():
+                    self.backdrops[previous] = FrostedBackdrop(previous)
+                if (isinstance(widget, QMessageBox)
+                        and widget.icon() in (QMessageBox.Information, QMessageBox.Warning)
+                        and widget.standardButtons() == QMessageBox.Ok and len(widget.buttons()) == 1):
+                    timer = QTimer(widget)
+                    timer.setSingleShot(True)
+                    timer.setTimerType(Qt.PreciseTimer)
+                    timer.timeout.connect(widget.button(QMessageBox.Ok).click)
+                    self.timers[widget] = timer
+                    timer.start(10_000)
+        elif kind in (QEvent.Hide, QEvent.DeferredDelete) and widget in self.windows[1:]:
+            self.windows.remove(widget)
+            timer = self.timers.pop(widget, None)
+            if timer:
+                timer.stop()
+                timer.deleteLater()
+            # A timed notice can also expire underneath a newer dialog.
+            self.uncover(widget)
+            self.uncover(self.windows[-1])
+        return False
+
+    def uncover(self, window):
+        backdrop = self.backdrops.pop(window, None)
+        if backdrop:
+            backdrop.hide()
+            backdrop.deleteLater()
+
+    def shutdown(self):
+        QApplication.instance().removeEventFilter(self)
+        for timer in self.timers.values():
+            timer.stop()
+        self.timers.clear()
+        for window in list(self.backdrops):
+            self.uncover(window)
+        self.windows.clear()
 
 
 class Worker(QThread):
@@ -569,6 +661,7 @@ class MainWindow(QMainWindow):
         self.page = "Library"
         self.setWindowTitle(f"Disc Room {VERSION}")
         self.resize(1280, 720)
+        self.dialog_effects = DialogEffects(self)
         root = QWidget()
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
@@ -1779,6 +1872,7 @@ class MainWindow(QMainWindow):
             return
         self.timer.stop()
         self.storage_timer.stop()
+        self.dialog_effects.shutdown()
         self.player.shutdown()
         event.accept()
 
