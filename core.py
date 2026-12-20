@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 import requests
 from mutagen.flac import FLAC
 
-VERSION = "0.3.8"
+VERSION = "0.3.9"
 USER_AGENT = f"DiscRoom/{VERSION} (personal Raspberry Pi CD library)"
 CONFIG_PATH = Path.home() / ".config/discroom/config.json"
 

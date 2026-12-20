@@ -1,3 +1,12 @@
+# Version 0.3.9
+
+- Replaced the popup lists for All years and Recently added with large buttons
+  for touchscreen selection. Each choice applies in one tap, and Cancel keeps
+  the current selection.
+- The year picker shows up to 20 years per page. All years stays within reach
+  on every page. The picker also explains when no albums have a year.
+- Kept 150% Full HD scaling and the existing artist and genre menus.
+
 # Version 0.3.8
 
 - Disc Room automatically scales text, buttons, keyboards and playback controls

@@ -159,6 +159,84 @@ class Keyboard(QWidget):
             key.setText(character.upper() if self.upper else character)
 
 
+class LibraryChoice(QComboBox):
+    """Keep the library's combo model, but use ordinary touch buttons for selection."""
+
+    def __init__(self, title, *, years=False):
+        super().__init__()
+        self.setAccessibleName(title)
+        self.years = years
+
+    def showPopup(self):
+        # A separate Qt popup can lose a touchscreen tap on the Pi. Use the
+        # same window-modal controls as the Settings keyboard instead.
+        dialog = QDialog(self.window())
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        dialog.setWindowTitle(self.accessibleName())
+        dialog.setMinimumWidth(540 if self.years else 400)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(heading(self.accessibleName(), 24))
+
+        def choose(text):
+            # A background scan may have inserted or removed years since opening.
+            self.setCurrentText(text)
+            dialog.accept()
+
+        def option(index):
+            text = self.itemText(index)
+            selected = index == self.currentIndex()
+            control = button(text, lambda checked: choose(text), primary=selected)
+            control.setAutoDefault(False)
+            if selected:
+                control.setFocus()
+            return control
+
+        if self.years:
+            # Keep All years and Cancel in reach, even with decades of albums.
+            layout.addWidget(option(0))
+            if self.count() == 1:
+                layout.addWidget(QLabel("No albums have a year yet."))
+            else:
+                pages = QStackedWidget()
+                layout.addWidget(pages)
+                per_page = 20
+                for start in range(1, self.count(), per_page):
+                    page = QWidget()
+                    grid = QGridLayout(page)
+                    grid.setContentsMargins(0, 0, 0, 0)
+                    pages.addWidget(page)
+                    for index in range(start, min(start + per_page, self.count())):
+                        grid.addWidget(option(index), *divmod(index - start, 4))
+                if pages.count() > 1:
+                    navigation = QHBoxLayout()
+                    previous = button("Previous", lambda: pages.setCurrentIndex(pages.currentIndex() - 1))
+                    next_page = button("Next", lambda: pages.setCurrentIndex(pages.currentIndex() + 1))
+                    number = QLabel()
+                    number.setAlignment(Qt.AlignCenter)
+                    navigation.addWidget(previous)
+                    navigation.addWidget(number)
+                    navigation.addWidget(next_page)
+                    layout.addLayout(navigation)
+
+                    def update_page(position):
+                        previous.setEnabled(position > 0)
+                        next_page.setEnabled(position + 1 < pages.count())
+                        number.setText(f"{position + 1} / {pages.count()}")
+
+                    pages.setCurrentIndex(max(0, self.currentIndex() - 1) // per_page)
+                    pages.currentChanged.connect(update_page)
+                    update_page(pages.currentIndex())
+        else:
+            for index in range(self.count()):
+                layout.addWidget(option(index))
+
+        cancel = button("Cancel", dialog.reject)
+        cancel.setAutoDefault(False)
+        layout.addWidget(cancel)
+        dialog.finished.connect(self.hidePopup)
+        dialog.open()
+
+
 class MountFolderDialog(QDialog):
     """Edit a mount path without squeezing a keyboard into Settings' scroll area."""
 
@@ -522,12 +600,12 @@ class MainWindow(QMainWindow):
         filters = QHBoxLayout()
         self.filters = {}
         for name in ("Artist", "Genre", "Year"):
-            combo = QComboBox()
+            combo = LibraryChoice("Filter by year", years=True) if name == "Year" else QComboBox()
             combo.addItem(f"All {name.lower()}s")
             combo.currentIndexChanged.connect(self.render_albums)
             filters.addWidget(combo)
             self.filters[name] = combo
-        self.sort = QComboBox()
+        self.sort = LibraryChoice("Sort albums")
         self.sort.addItems(["Recently added", "Artist A–Z", "Album A–Z", "Year"])
         self.sort.currentIndexChanged.connect(self.render_albums)
         filters.addWidget(self.sort)
