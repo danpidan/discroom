@@ -5,6 +5,7 @@ small widget doubles. This keeps the regressions runnable on development PCs.
 """
 import ast
 import bisect
+import math
 from pathlib import Path
 import queue
 import threading
@@ -18,6 +19,12 @@ SOURCE = Path(__file__).with_name("player.py")
 
 def source_class(name, namespace, methods=None, base=None):
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+    if name == "Player":
+        namespace["math"] = math
+        clock = next(item for item in tree.body if isinstance(item, ast.FunctionDef) and item.name == "clock")
+        exec(compile(ast.Module(body=[clock], type_ignores=[]), str(SOURCE), "exec"), namespace)
+        if methods is not None:
+            methods = methods | {"update_timeline"}
     node = next(item for item in tree.body if isinstance(item, ast.ClassDef) and item.name == name)
     if methods is not None:
         node.body = [item for item in node.body if isinstance(item, ast.FunctionDef) and item.name in methods]
@@ -103,7 +110,6 @@ class PlayerSeekTests(unittest.TestCase):
         player_class = source_class("Player", {
             "QProcess": self.process_types,
             "bisect": bisect,
-            "clock": lambda value: f"{int(value) // 60}:{int(value) % 60:02d}",
         }, methods={"preview_seek", "seek_action", "seek_to", "submit_seek", "tick",
                     "control_result", "control_failure"})
         self.player = player_class()
@@ -120,6 +126,8 @@ class PlayerSeekTests(unittest.TestCase):
         self.player.pending_volume = None
         self.player.from_cd = False
         self.player.cd_offsets = []
+        self.player.cd_seek_target = None
+        self.player.track_seconds = []
         self.player.names = [("Song", "Artist")]
         self.player.position = 0
         self.player.main = SimpleNamespace(message=Mock())
@@ -172,12 +180,47 @@ class PlayerSeekTests(unittest.TestCase):
         self.player.control_result(7, "seek", 3)
         self.player.control.submit.assert_called_with(7, "state", 3)
 
-    def test_cd_seek_uses_full_disc_time_without_adding_track_offset(self):
+    def test_cd_drag_previews_track_time_and_seeks_to_absolute_disc_time(self):
         self.player.from_cd = True
         self.player.cd_offsets = [0, 180, 400]
-        self.player.duration = 2400
+        self.player.track_seconds = [180, 220, 140]
+        self.player.names = [("First", "A"), ("Second", "B"), ("Last", "C")]
+        self.player.control_result(7, "state", self.state(elapsed=235))
+        self.assertEqual(self.player.position, 1)
+        self.player.elapsed.setText.assert_called_with("0:55")
+        self.player.total.setText.assert_called_with("3:40")
+        self.assertEqual(self.player.seek.value(), 250)
+        self.player.seek.down = True
+        self.player.preview_seek(500)
+        self.player.control_result(7, "state", self.state(elapsed=401))
+        self.assertEqual(self.player.position, 1)
+        self.player.elapsed.setText.assert_called_with("1:50")
+        self.player.seek.down = False
         self.player.seek_to(500)
-        self.player.control.submit.assert_called_once_with(7, "seek", (1, 1200.0))
+        self.player.control.submit.assert_called_once_with(7, "seek", (1, 290.0))
+        self.player.control_result(7, "seek", 1)
+        self.player.control_result(7, "state", self.state(elapsed=401))
+        self.assertEqual(self.player.position, 1)
+        self.player.control_result(7, "state", self.state(revision=1, elapsed=290))
+        self.assertEqual(self.player.seek.value(), 500)
+        self.player.elapsed.setText.assert_called_with("1:50")
+
+    def test_cd_seek_to_start_stays_on_this_track_while_audio_output_is_buffered(self):
+        self.player.from_cd = True
+        self.player.cd_offsets = [0, 180]
+        self.player.track_seconds = [180, 240]
+        self.player.names = [("First", "A"), ("Second", "B")]
+        self.player.control_result(7, "state", self.state(elapsed=210))
+        self.player.seek_to(0)
+        self.player.control.submit.assert_called_once_with(7, "seek", (1, 180.0))
+        self.player.control_result(7, "seek", 1)
+        for elapsed in (179.81, 179.81, 180.05):
+            self.player.control_result(7, "state", dict(self.state(1, elapsed), pause=True))
+            self.assertEqual(self.player.position, 1)
+            self.player.elapsed.setText.assert_called_with("0:00")
+            self.player.total.setText.assert_called_with("4:00")
+        self.player.control_result(7, "state", self.state(1, 179.81))
+        self.assertEqual(self.player.position, 0)
 
     def test_failure_reports_problem_and_resumes_state_polling(self):
         self.player.seek_to(500)

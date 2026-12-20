@@ -179,13 +179,45 @@ class GenreGuiTests(test_gui.GuiTestCase):
         self.set_albums(albums)
         self.assertEqual([self.genre.itemText(i) for i in range(self.genre.count())],
                          ["All genres", "Classic Rock", "ClassicRock"])
-        self.genre.setCurrentIndex(self.genre.findData("classic rock"))
+        self.tap(self.open_choices(self.genre, arrow=True), "Classic Rock")
+        self.assertIsNone(self.app.activeModalWidget())
+        self.assertEqual(self.genre.currentData(), "classic rock")
         self.assertCountEqual(self.album_titles(), ["One", "Two", "Three"])
         self.window.filters["Artist"].setCurrentText("Artist A")
         self.assertCountEqual(self.album_titles(), ["One", "Three"])
         self.window.filters["Year"].setCurrentText("2025")
         self.assertEqual(self.album_titles(), ["One"])
         self.assertEqual(albums[1].genre, "  classic  ROCK\t")
+        self.tap(self.open_choices(self.genre), "Cancel")
+        self.assertEqual(self.genre.currentText(), "Classic Rock")
+        self.tap(self.open_choices(self.genre), "All genres")
+        self.assertIsNone(self.genre.currentData())
+        self.assertCountEqual(self.album_titles(), ["One", "Four", "Six"])
+
+    def test_genre_pages_use_normalized_keys_for_taps_highlights_and_rescans(self):
+        albums = [Album(str(i), f"Record {i}", "Artist", genre=f"Genre {i:02d}") for i in range(10)]
+        self.set_albums(albums + [Album("a", "Live", "Artist", genre="Rhythm & Blues")])
+        dialog = self.open_choices(self.genre)
+        self.tap(dialog, "Next")
+        self.set_albums(albums[1:] + [Album("b", "Studio", "Artist", genre="RHYTHM  & Blues")])
+        self.tap(dialog, "Rhythm && Blues")
+        self.assertEqual(self.genre.currentText(), "RHYTHM & Blues")
+        self.assertEqual(self.album_titles(), ["Studio"])
+        self.set_albums(albums + [Album("c", "Encore", "Artist", genre="Rhythm & Blues")])
+        dialog = self.open_choices(self.genre)
+        self.assertTrue(any(b.isVisible() and b.text() == "Rhythm && Blues" and b.isChecked()
+                            for b in dialog.findChildren(test_gui.QPushButton)))
+        self.tap(dialog, "Previous")
+        self.tap(dialog, "Genre 03")
+        self.assertEqual(self.album_titles(), ["Record 3"])
+
+    def test_untagged_library_can_open_and_clear_the_genre_picker(self):
+        self.set_albums([Album("a", "Live", "Artist", genre="  ")])
+        dialog = self.open_choices(self.genre)
+        self.assertTrue(any(label.text() == "No genres in the library yet."
+                            for label in dialog.findChildren(discroom.QLabel)))
+        self.tap(dialog, "All genres")
+        self.assertEqual(self.album_titles(), ["Live"])
 
     def test_rescan_keeps_selection_when_genre_spelling_changes_and_clears_removed_genre(self):
         self.set_albums([Album("a", "One", "Artist", genre="Classic Rock"),

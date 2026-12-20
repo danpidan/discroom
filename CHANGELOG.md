@@ -1,3 +1,13 @@
+# Version 0.3.11
+
+- All genres now has large buttons, ten choices per page and a highlighted
+  selection. Clear the genre without changing your other filters.
+- The player shows elapsed time on the left and the current track's full
+  length on the right. CD track lengths come from the disc's track list,
+  so the right clock stays fixed while the drive reads ahead.
+- Tapping or dragging the CD timeline seeks within the current track.
+  The CD panel still shows the whole disc's playing time.
+
 # Version 0.3.10
 
 - All artists now opens a touchscreen picker with large, single-tap buttons.

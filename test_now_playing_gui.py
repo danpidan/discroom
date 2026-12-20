@@ -192,7 +192,7 @@ class NowPlayingGuiTests(qt.GuiTestCase):
                 self.assertLess(bottom.y(), central.height())
 
     def test_cd_selected_track_uses_cd_art_and_metadata_for_all_chapters(self):
-        self.window.disc = Disc([1, 2, 3], [9000] * 3, [0, 9000, 18000])
+        self.window.disc = Disc([1, 2, 3], [9000, 11250, 9150], [150, 9150, 20400])
         self.window.metadata = blank_metadata(self.window.disc)
         self.window.metadata.update(album="The CD album", artist="The CD artist")
         self.window.metadata["tracks"][2] = {"title": "Third CD song", "artist": "Guest CD singer"}
@@ -201,10 +201,16 @@ class NowPlayingGuiTests(qt.GuiTestCase):
         self.window.play_cd(2)
         self.assertEqual(self.player.sources, ["cdda://"])
         self.assertEqual(self.player.position, 2)
+        self.assertEqual(self.player.cd_offsets, [0, 120, 270])
+        self.assertEqual(self.player.total.text(), "2:02")
+        self.assertEqual(self.player.elapsed.text(), "0:00")
         self.assertEqual(self.screen.title.text(), "Third CD song")
         self.assertEqual(self.screen.album.text(), "The CD album")
         self.assertEqual(self.screen.cover.pixmap.toImage().pixelColor(0, 0), QColor("blue"))
         self.assertIn("Audio CD · Track 3 of 3", self.screen.info.text())
+        self.player.skip(-1)
+        self.assertEqual(self.player.total.text(), "2:30")
+        self.assertEqual(self.player.elapsed.text(), "0:00")
 
     def test_late_cd_cover_results_cannot_replace_another_release_or_disc(self):
         requests = []

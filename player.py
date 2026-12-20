@@ -1,5 +1,6 @@
 """Asynchronous mpv controls and large touchscreen transport/volume controls."""
 import bisect
+import math
 import os
 from pathlib import Path
 import queue
@@ -173,6 +174,8 @@ class Player(QWidget):
         self.playback_state = "stopped"
         self.from_cd = False
         self.cd_offsets = []
+        self.cd_seek_target = None
+        self.track_seconds = []
         self.duration = 0
         self.generation = 0
         self.intentional_stop = False
@@ -274,9 +277,11 @@ class Player(QWidget):
         self.control.submit(self.generation, "volume", self.volume.value())
         self.changed.emit()
 
-    def play(self, sources, names, from_cd=False, cd_offsets=None, start_seconds=0, start_index=0):
+    def play(self, sources, names, from_cd=False, cd_offsets=None, start_seconds=0, start_index=0,
+             *, track_seconds=None):
         # Copy lists before stop clears the previous session, including replay calls.
         sources, names, cd_offsets = list(sources), list(names), list(cd_offsets or [])
+        track_seconds = list(track_seconds) if track_seconds is not None else [0] * len(names)
         self.stop()
         if not sources or not names:
             return
@@ -296,6 +301,8 @@ class Player(QWidget):
                 return
         self.sources, self.names, self.from_cd = sources, names, from_cd
         self.cd_offsets = cd_offsets
+        self.cd_seek_target = start_seconds if from_cd else None
+        self.track_seconds = track_seconds
         # Publish the selected track before mpv's first poll, including CDs
         # where the source is one stream and the selection is a time offset.
         display = sum(offset <= start_seconds for offset in cd_offsets) - 1 if from_cd and cd_offsets else start_index
@@ -305,6 +312,7 @@ class Player(QWidget):
         self.playback_state = "playing" if self.demo else "loading"
         self.title.setText(names[self.position][0])
         self.artist.setText(names[self.position][1] + (" · demo" if self.demo else ""))
+        self.update_timeline(start_seconds)
         self.pause.setText("Pause")
         self.changed.emit()
         if self.demo:
@@ -356,7 +364,7 @@ class Player(QWidget):
         elif self.process.state() == QProcess.Running:
             self.command(["cycle", "pause"])
         elif self.sources:
-            self.play(self.sources, self.names, self.from_cd, self.cd_offsets)
+            self.play(self.sources, self.names, self.from_cd, self.cd_offsets, track_seconds=self.track_seconds)
 
     def skip(self, direction):
         if self.demo:
@@ -366,6 +374,7 @@ class Player(QWidget):
                     self.position = position
                     self.title.setText(self.names[position][0])
                     self.artist.setText(self.names[position][1] + " · demo")
+                    self.update_timeline(0)
                     self.changed.emit()
             return
         self.command(["add", "chapter", direction] if self.from_cd else
@@ -398,6 +407,8 @@ class Player(QWidget):
         self.sources = []
         self.names = []
         self.cd_offsets = []
+        self.cd_seek_target = None
+        self.track_seconds = []
         self.position = -1
         self.playback_state = "stopped"
         self.title.setText("Choose something to play")
@@ -410,6 +421,25 @@ class Player(QWidget):
         if os.path.exists(self.ipc):
             os.unlink(self.ipc)
         self.changed.emit()
+
+    def update_timeline(self, elapsed, reported_duration=0):
+        # CDDA is a single stream. Its reported duration can grow as mpv
+        # reads ahead. The disc table of contents includes the last track too.
+        position = self.position
+        duration = self.track_seconds[position] if position < len(self.track_seconds) else 0
+        if self.from_cd:
+            if position < len(self.cd_offsets):
+                start = self.cd_offsets[position]
+                elapsed -= start
+                if not duration and position + 1 < len(self.cd_offsets):
+                    duration = self.cd_offsets[position + 1] - start
+        elif not duration:
+            duration = reported_duration or 0
+        self.duration = duration if math.isfinite(duration) and duration > 0 else 0
+        elapsed = max(0, min(elapsed, self.duration)) if self.duration else max(0, elapsed)
+        self.elapsed.setText(clock(elapsed))
+        self.total.setText(clock(self.duration))
+        self.seek.setValue(int(elapsed / self.duration * 1000) if self.duration else 0)
 
     def preview_seek(self, value):
         if self.duration:
@@ -426,7 +456,10 @@ class Player(QWidget):
             value = self.seek.value() if value is None else value
             self.preview_seek(value)
             self.seek_revision += 1
-            self.requested_seek = (self.seek_revision, value * self.duration / 1000)
+            target = value * self.duration / 1000
+            if self.from_cd and 0 <= self.position < len(self.cd_offsets):
+                target += self.cd_offsets[self.position]
+            self.requested_seek = (self.seek_revision, target)
             self.submit_seek()
 
     def submit_seek(self):
@@ -435,6 +468,8 @@ class Player(QWidget):
             request = self.requested_seek
             self.requested_seek = None
             self.pending_seek = request[0]
+            if self.from_cd:
+                self.cd_seek_target = request[1]
             self.control.submit(self.generation, "seek", request)
 
     def tick(self):
@@ -456,37 +491,45 @@ class Player(QWidget):
             return
         if kind != "state":
             return
-        elapsed = result.get("time-pos") or 0
+        elapsed = result.get("time-pos")
         changed = False
         if isinstance(result.get("pause"), bool):
             state = "paused" if result["pause"] else "playing"
             changed = state != getattr(self, "playback_state", None)
             self.playback_state = state
             self.pause.setText("Play" if result["pause"] else "Pause")
-        # A poll queued before a seek may finish after the user's release. Keep
-        # the preview until a poll from the acknowledged seek revision arrives.
+        # Keep the track, seek origin and preview together during a drag or
+        # seek. A partial poll during buffering must not reset them to zero.
         if (not self.seek.isSliderDown() and self.pending_seek is None
-                and result.get("_seek_revision") == self.seek_revision):
-            self.duration = result.get("duration") or 0
-            self.elapsed.setText(clock(elapsed))
-            self.total.setText(clock(self.duration))
-            if self.duration:
-                self.seek.setValue(int(elapsed / self.duration * 1000))
+                and result.get("_seek_revision") == self.seek_revision
+                and isinstance(elapsed, (int, float)) and math.isfinite(elapsed)):
+            if self.from_cd and self.cd_offsets:
+                # The audio output buffer can put mpv's clock just behind an
+                # exact seek, even while paused. Don't show the previous song
+                # when seeking to the start of this one. Drop the correction
+                # once playback catches up or moves elsewhere.
+                target = self.cd_seek_target
+                if target is not None and 0 < target - elapsed <= 0.5:
+                    elapsed = target
+                else:
+                    self.cd_seek_target = None
+                # The chapter and time replies can straddle a track boundary.
+                position = max(0, bisect.bisect_right(self.cd_offsets, elapsed) - 1)
+            else:
+                position = result.get("chapter" if self.from_cd else "playlist-pos", self.position)
+            if isinstance(position, int) and 0 <= position < len(self.names):
+                if position != self.position:
+                    self.position = position
+                    self.title.setText(self.names[position][0])
+                    self.artist.setText(self.names[position][1])
+                    changed = True
+                self.update_timeline(elapsed, result.get("duration"))
         if self.pending_volume is None and not self.volume.isSliderDown() and isinstance(result.get("volume"), (int, float)):
             value = max(0, min(100, round(result["volume"])))
             self.volume.blockSignals(True)
             self.volume.setValue(value)
             self.volume.blockSignals(False)
             self.volume_text.setText(f"{value}%")
-        position = result.get("chapter" if self.from_cd else "playlist-pos")
-        if self.from_cd and not isinstance(position, int) and self.cd_offsets:
-            position = max(0, bisect.bisect_right(self.cd_offsets, elapsed) - 1)
-        if isinstance(position, int) and 0 <= position < len(self.names):
-            self.title.setText(self.names[position][0])
-            self.artist.setText(self.names[position][1])
-            if position != self.position:
-                self.position = position
-                changed = True
         if changed:
             self.changed.emit()
 
@@ -500,6 +543,7 @@ class Player(QWidget):
             self.main.message.setText(f"Playback control could not apply the change: {message}")
             if kind == "seek":
                 self.pending_seek = None
+                self.cd_seek_target = None
                 self.submit_seek()
                 self.tick()
 

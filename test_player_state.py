@@ -25,7 +25,6 @@ class PlayerStateTests(unittest.TestCase):
             "Path": Path, "os": os, "bisect": bisect,
             "require_storage": self.storage, "music_playlist": self.playlist,
             "report_playback_exit": self.failed_exit,
-            "clock": lambda value: f"{int(value) // 60}:{int(value) % 60:02d}",
         }, methods={"play", "started", "stop", "toggle", "skip", "command", "clear_playlist",
                     "finished", "process_error", "control_result"})
         self.player = cls()
@@ -80,11 +79,65 @@ class PlayerStateTests(unittest.TestCase):
 
     def test_cd_time_offset_selects_matching_track_before_first_poll(self):
         self.player.play(["cdda://"], self.names, from_cd=True,
-                         cd_offsets=[0, 180], start_seconds=180)
+                         cd_offsets=[0, 180], start_seconds=180, track_seconds=[180, 215])
         self.assertEqual(self.snapshots[-1], ("loading", 1, self.names, ["cdda://"], True))
         self.player.title.setText.assert_called_with("Second song")
+        self.player.elapsed.setText.assert_called_with("0:00")
+        self.player.total.setText.assert_called_with("3:35")
         self.storage.assert_not_called()
         self.playlist.assert_not_called()
+
+    def test_cd_clock_ignores_buffer_estimates_and_uses_track_boundaries(self):
+        self.player.play(["cdda://"], self.names, from_cd=True,
+                         cd_offsets=[0, 180.4], track_seconds=[180.4, 140.8])
+        self.player.process.state.return_value = self.process_types.Running
+        for elapsed, estimate in [(10, 30), (80, 125), (179, None)]:
+            self.poll(**{"time-pos": elapsed, "duration": estimate})
+            self.player.total.setText.assert_called_with("3:00")
+            self.assertEqual(self.player.position, 0)
+        self.poll(**{"time-pos": 180.4, "chapter": 0, "duration": 181})
+        self.assertEqual(self.player.position, 1)
+        self.player.title.setText.assert_called_with("Second song")
+        self.player.elapsed.setText.assert_called_with("0:00")
+        self.player.total.setText.assert_called_with("2:20")
+        self.player.seek.setValue.assert_called_with(0)
+        self.poll(**{"time-pos": 250.8, "duration": 320})
+        self.player.elapsed.setText.assert_called_with("1:10")
+        self.player.total.setText.assert_called_with("2:20")
+        self.player.seek.setValue.assert_called_with(500)
+        for missing in (None, float("nan")):
+            self.poll(**{"time-pos": missing, "chapter": 0, "duration": None})
+            self.assertEqual(self.player.position, 1)
+            self.player.elapsed.setText.assert_called_with("1:10")
+            self.player.total.setText.assert_called_with("2:20")
+        self.poll(**{"time-pos": 4, "chapter": 1})
+        self.assertEqual(self.player.position, 0)
+        self.player.elapsed.setText.assert_called_with("0:04")
+        self.player.total.setText.assert_called_with("3:00")
+
+    def test_cd_replay_preserves_track_lengths_and_stop_clears_them(self):
+        self.player.play(["cdda://"], self.names, from_cd=True,
+                         cd_offsets=[0, 180], start_seconds=180, track_seconds=[180, 215])
+        self.player.process.state.return_value = self.process_types.NotRunning
+        self.player.finished(0, self.process_types.NormalExit)
+        self.player.toggle()
+        self.assertEqual(self.player.position, 0)
+        self.player.total.setText.assert_called_with("3:00")
+        self.assertEqual(self.player.track_seconds, [180, 215])
+        self.player.stop()
+        self.assertEqual(self.player.track_seconds, [])
+        self.player.total.setText.assert_called_with("0:00")
+
+    def test_stored_album_uses_file_length_and_resets_on_next_track(self):
+        self.play(track_seconds=[200, 125])
+        self.player.process.state.return_value = self.process_types.Running
+        self.poll(**{"time-pos": 100, "duration": 110})
+        self.player.total.setText.assert_called_with("3:20")
+        self.player.seek.setValue.assert_called_with(500)
+        self.poll(**{"time-pos": 0, "duration": None, "playlist-pos": 1})
+        self.player.total.setText.assert_called_with("2:05")
+        self.player.elapsed.setText.assert_called_with("0:00")
+        self.player.seek.setValue.assert_called_with(0)
 
     def test_pause_and_track_change_emit_current_snapshot_once(self):
         self.play()

@@ -4,7 +4,7 @@ A touchscreen CD player and FLAC music library for Raspberry Pi. Insert a CD,
 choose **Play** or **Copy**, check its album details, and save your music to an
 external drive. Browse, search, play and manage your stored albums in one app.
 
-Current app version: **0.3.10**.
+Current app version: **0.3.11**.
 
 ## Hardware needed
 
@@ -159,6 +159,11 @@ albums and tracks. They are software screenshots rather than photos of a Pi.
 3. Use **Tracks** to choose a track, and the player controls to pause, navigate
    and adjust volume. Use **Eject** when finished.
 
+The left clock shows elapsed time in the current track. The right clock shows
+that track's full length from the CD. When a new song starts, the left clock
+starts again at zero. Tap or drag the slider to seek within the song. The CD
+panel shows the total playing time for the whole disc.
+
 Direct CD playback needs an mpv build with CDDA support. Copying and stored FLAC
 playback are hardware-verified; direct CD playback needs its own hardware check.
 
@@ -189,7 +194,9 @@ of an already stored album/disc, give it a distinct album title.
 - Tap **All artists** and choose an artist. Use **Previous** and **Next** to
   browse names alphabetically. Tap the selected artist and choose **All artists**
   to clear just that filter. **Cancel** keeps your selection.
-- Use the genre filter or **Favourites** to narrow the list further.
+- Tap **All genres** and choose a genre. Browse ten genres per page with
+  **Previous** and **Next**. Tap the selected genre and choose **All genres**
+  to clear it while keeping your other filters. You can also use **Favourites**.
 - Tap **All years** and choose a year. Use **Previous** and **Next** for long
   lists. Tap the year again and choose **All years** to clear the filter.
 - Tap **Recently added** to sort by artist, album title or year. The highlighted

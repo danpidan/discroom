@@ -1,4 +1,4 @@
-DISC ROOM — PI BUILD 0.3.10
+DISC ROOM — PI BUILD 0.3.11
 
 Extract the ZIP so the app is in /home/cddigitiser/discroom.
 
@@ -30,11 +30,14 @@ Settings → Close app exits.
 
 Tap All artists to choose an artist. Use Previous and Next for longer lists.
 Tap the artist name and choose All artists again to clear the artist filter.
+All genres works the same way, with ten genres per page.
 Tap All years to filter by year, or Recently added to change the album order.
 Tap a choice to apply it immediately. Cancel keeps the current selection.
 Shuffle all plays every stored track once in a random order across the library.
 Album tracks show file sizes. The top bar shows music-drive usage from 0 to 1 TB.
 Tap or drag the song timeline and release to change playback position.
+The left clock shows time played in the song. The right shows its full length.
+The CD panel shows the total time for the whole disc.
 Now playing shows the saved album cover, track details and playback status.
 Back to library returns to your search and filters while music keeps playing.
 

@@ -166,8 +166,8 @@ class LibraryChoice(QComboBox):
         super().__init__()
         self.setAccessibleName(title)
         self.field = field
-        if field == "Artist":
-            # Keep long artist names from widening the entire filter row.
+        if field in ("Artist", "Genre"):
+            # Keep long names from widening the entire filter row.
             self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             self.setMinimumContentsLength(10)
 
@@ -176,7 +176,7 @@ class LibraryChoice(QComboBox):
         dialog = QDialog(self.window())
         dialog.setAttribute(Qt.WA_DeleteOnClose)
         dialog.setWindowTitle(self.accessibleName())
-        dialog.setMinimumWidth({"Artist": 920, "Year": 540}.get(self.field, 400))
+        dialog.setMinimumWidth({"Artist": 920, "Genre": 920, "Year": 540}.get(self.field, 400))
         layout = QVBoxLayout(dialog)
         layout.addWidget(heading(self.accessibleName(), 24))
 
@@ -198,7 +198,8 @@ class LibraryChoice(QComboBox):
             if self.count() > 1:
                 self.add_filter_pages(layout, choose)
             else:
-                message = "No artists in the library yet." if self.field == "Artist" else "No albums have a year yet."
+                message = ("No albums have a year yet." if self.field == "Year"
+                           else f"No {self.field.lower()}s in the library yet.")
                 layout.addWidget(QLabel(message))
         else:
             for index in range(self.count()):
@@ -211,13 +212,13 @@ class LibraryChoice(QComboBox):
         dialog.open()
 
     def add_filter_pages(self, layout, choose):
-        # Snapshot labels, not row numbers. A rescan can change the model while
-        # the picker is open. Resolve a tap against the current data instead.
-        labels = [self.itemText(i) for i in range(1, self.count())]
+        # A rescan can change rows and genre capitalization while the picker
+        # is open. Resolve taps using each label's stable filter key.
+        choices = [(self.itemText(i), self.itemData(i)) for i in range(1, self.count())]
         selected = self.currentData()
-        columns = 2 if self.field == "Artist" else 4
+        columns = 4 if self.field == "Year" else 2
         per_page = columns * 5
-        last_page = (len(labels) - 1) // per_page
+        last_page = (len(choices) - 1) // per_page
         page = max(0, self.currentIndex() - 1) // per_page
         grid = QGridLayout()
         layout.addLayout(grid)
@@ -226,12 +227,12 @@ class LibraryChoice(QComboBox):
 
         # Only one page of buttons is needed even for thousands of artists.
         controls = []
-        for slot in range(min(per_page, len(labels))):
+        for slot in range(min(per_page, len(choices))):
             control = button("")
             control.setAutoDefault(False)
             control.setCheckable(True)
             control.setStyleSheet("QPushButton:checked { background: #f4be68; color: #171a22; }")
-            control.clicked.connect(lambda checked, i=slot: choose(self.findData(labels[page * per_page + i])))
+            control.clicked.connect(lambda checked, i=slot: choose(self.findData(choices[page * per_page + i][1])))
             grid.addWidget(control, *divmod(slot, columns))
             controls.append(control)
 
@@ -240,15 +241,15 @@ class LibraryChoice(QComboBox):
             page = position
             for slot, control in enumerate(controls):
                 index = page * per_page + slot
-                control.setVisible(index < len(labels))
-                if index >= len(labels):
+                control.setVisible(index < len(choices))
+                if index >= len(choices):
                     continue
-                name = labels[index]
+                name, key = choices[index]
                 control.setAccessibleName(name)
                 control.setToolTip(name)
                 caption = control.fontMetrics().elidedText(name, Qt.ElideMiddle, 400)
                 control.setText(caption.replace("&", "&&"))
-                control.setChecked(name == selected)
+                control.setChecked(key == selected)
                 if control.isChecked():
                     control.setFocus()
             if last_page:
@@ -632,7 +633,7 @@ class MainWindow(QMainWindow):
         filters = QHBoxLayout()
         self.filters = {}
         for name in ("Artist", "Genre", "Year"):
-            combo = QComboBox() if name == "Genre" else LibraryChoice(f"Filter by {name.lower()}", field=name)
+            combo = LibraryChoice(f"Filter by {name.lower()}", field=name)
             combo.addItem(f"All {name.lower()}s")
             combo.currentIndexChanged.connect(self.render_albums)
             filters.addWidget(combo)
@@ -795,7 +796,8 @@ class MainWindow(QMainWindow):
             self.message.setText("No stored music to shuffle. Copy a CD or connect your music drive first.")
             return
         self.player.play([track.path for track in tracks],
-                         [(track.title, track.artist) for track in tracks])
+                         [(track.title, track.artist) for track in tracks],
+                         track_seconds=[track.seconds for track in tracks])
         self.message.setText(f"Shuffle queue: {len(tracks)} tracks from your whole library.")
 
     def work(self, function, result, error=None):
@@ -1037,7 +1039,8 @@ class MainWindow(QMainWindow):
         controls = QGridLayout()
         def play(start=0):
             self.player.play([track.path for track in album.tracks],
-                             [(track.title, track.artist) for track in album.tracks], start_index=start)
+                             [(track.title, track.artist) for track in album.tracks], start_index=start,
+                             track_seconds=[track.seconds for track in album.tracks])
             dialog.accept()
         controls.addWidget(button("Play album", lambda: play(), True), 0, 0)
         controls.addWidget(button("Play selected", lambda: play(max(0, tracks.currentRow()))), 0, 1)
@@ -1232,12 +1235,15 @@ class MainWindow(QMainWindow):
 
     def enqueue(self, album, dialog):
         if self.player.process.state() != QProcess.Running or self.player.from_cd:
-            self.player.play([track.path for track in album.tracks], [(track.title, track.artist) for track in album.tracks])
+            self.player.play([track.path for track in album.tracks],
+                             [(track.title, track.artist) for track in album.tracks],
+                             track_seconds=[track.seconds for track in album.tracks])
         else:
             for track in album.tracks:
                 self.player.command(["loadfile", track.path, "append"])
                 self.player.sources.append(track.path)
                 self.player.names.append((track.title, track.artist))
+                self.player.track_seconds.append(track.seconds)
         dialog.accept()
 
     def queue(self):
@@ -1367,7 +1373,8 @@ class MainWindow(QMainWindow):
         offsets = [(offset - self.disc.offsets[0]) / 75 for offset in self.disc.offsets]
         self.player.play(["cdda://"],
                          [(track["title"], track["artist"]) for track in self.metadata["tracks"]],
-                         from_cd=True, cd_offsets=offsets, start_seconds=offsets[start])
+                         from_cd=True, cd_offsets=offsets, start_seconds=offsets[start],
+                         track_seconds=[frames / 75 for frames in self.disc.lengths])
 
     def cd_tracks(self):
         if not self.disc or self.copying:

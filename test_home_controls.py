@@ -58,6 +58,8 @@ class HomeControlTests(unittest.TestCase):
         expected = {track.path: (track.title, track.artist) for track in (first, second, third)}
         self.assertEqual(len(paths), 3)
         self.assertEqual(dict(zip(paths, labels)), expected)
+        lengths = self.window.player.play.call_args.kwargs["track_seconds"]
+        self.assertEqual(dict(zip(paths, lengths)), {track.path: track.seconds for track in (first, second, third)})
         self.assertIn("3 tracks", self.window.message.setText.call_args.args[0])
 
     def test_shuffle_empty_library_does_not_interrupt_playback(self):
