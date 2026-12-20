@@ -114,6 +114,48 @@ class DiscRoomGuiTests(GuiTestCase):
         for control in self.window.keyboard.findChildren(QPushButton):
             self.assertFalse(control.property("homeControl"))
 
+    def test_cd_total_counts_stored_discs_across_filters_and_views(self):
+        window = self.window
+        self.assertEqual(window.cd_count.text(), "6")
+        self.assertIsNotNone(window.disc)  # The CD in the tray is separate.
+        window.search.setText("Blue Hour")
+        window.filters["Genre"].setCurrentIndex(1)
+        window.navigate("Favourites")
+        self.assertEqual(window.cd_count.text(), "6")
+        window.toggle_now_playing()
+        self.assertTrue(window.cd_count.isVisible())
+        self.assertEqual(window.cd_count.text(), "6")
+
+    def test_cd_total_follows_library_scans_and_drive_availability(self):
+        window = self.window
+        discs = [Album(str(i), "Live", "Band", tracks=[
+            Track(f"/Live/Disc {i}/{n}.flac", "Song", "Band", n, 60) for n in (1, 2)
+        ]) for i in (1, 2)]
+        with patch.object(window, "demo", False), patch("discroom.require_storage") as storage, \
+                patch.object(window, "work") as work:
+            for count in (2, 1, 0):
+                window.refresh_library()
+                work.call_args.args[1]((discs[:count], 0))
+                self.assertEqual(window.cd_count.text(), str(count))
+            storage.side_effect = RuntimeError("Disconnected")
+            window.storage_status()
+            self.assertEqual(window.cd_count.text(), "—")
+            storage.side_effect = None
+            window.refresh_library()
+            work.call_args.args[1]((discs, 0))
+            self.assertEqual(window.cd_count.text(), "2")
+
+    def test_cd_total_fits_at_right_of_drive_usage(self):
+        window = self.window
+        window.storage.setText("Drive used: 999.9 GB · 1000 GB free")
+        window.cd_count.setText("1,234")
+        self.process_events()
+        self.assertEqual(window.size(), QSize(1280, 720))
+        self.assertGreaterEqual(window.storage.width(), window.storage.sizeHint().width())
+        self.assertGreaterEqual(window.cd_count.width(), window.cd_count.sizeHint().width())
+        self.assertEqual(window.cd_count.geometry().right(), window.storage_bar.geometry().right())
+        self.assertLess(window.cd_count.geometry().bottom(), window.storage_bar.geometry().top())
+
     def test_first_row_of_album_buttons_fits_without_scrolling(self):
         viewport = self.window.scroll.viewport()
         for column in range(2):

@@ -4,7 +4,7 @@ A touchscreen CD player and FLAC music library for Raspberry Pi. Insert a CD,
 choose **Play** or **Copy**, check its album details, and save your music to an
 external drive. Browse, search, play and manage your stored albums in one app.
 
-Current app version: **0.3.14**.
+Current app version: **0.3.15**.
 
 ## Hardware needed
 
@@ -227,6 +227,11 @@ files and the app's Trash. A smaller partition still uses the fixed 1 TB scale;
 the tooltip shows its actual capacity. A disconnected drive shows unavailable
 usage. Home-screen buttons are at least 72 pixels high for touch use.
 
+The CD total beside drive usage counts the entire saved library. Each copied
+disc in a multi-disc set counts separately. Searching, filtering and opening
+Favourites leave the total unchanged. A dash appears until the library loads
+or when the drive is disconnected.
+
 ### Selection panels and notifications
 
 The background blurs while a selection panel or notification is open.
@@ -298,7 +303,9 @@ graphical session stays open; use SSH or its terminal for maintenance.
 1. Finish any CD copy or library edit and make sure the Pi has internet access.
 2. Open **Settings → Software updates** (shown in the Settings screenshot above).
 3. The repository URL should be `https://github.com/danpidan/discroom.git`.
-4. Press **Check for updates**.
+4. Press **Check for updates**. A green tick means the app is up to date.
+   A red cross means a newer version is available. If the check fails,
+   the app shows an error without either icon.
 5. If a newer version is available, press **Update app**.
 6. Wait while the release is downloaded and checked. The app restarts automatically.
 7. Open Software updates again to confirm the **Running version**.

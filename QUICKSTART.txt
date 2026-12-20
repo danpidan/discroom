@@ -1,4 +1,4 @@
-DISC ROOM — PI BUILD 0.3.14
+DISC ROOM — PI BUILD 0.3.15
 
 Extract the ZIP so the app is in /home/cddigitiser/discroom.
 
@@ -42,6 +42,7 @@ The background blurs while a panel or notification is open. Tap OK to dismiss
 a notification or wait 10 seconds. Questions stay open until you answer.
 Shuffle all plays every stored track once in a random order across the library.
 Album tracks show file sizes. The top bar shows music-drive usage from 0 to 1 TB.
+The CD total counts the whole saved library even when filters are active.
 Tap or drag the song timeline and release to change playback position.
 The left clock shows time played in the song. The right shows its full length.
 The CD panel shows the total time for the whole disc.
@@ -64,7 +65,7 @@ UPDATE TESTS:
 
 Delete moves music to Trash. Delete permanently in Trash frees disk space.
 Update an existing installation with Settings → Software updates → Update app.
-You do not need to run install.sh again for v0.3.10.
+You do not need to run install.sh again.
 
 PUBLIC GITHUB DOWNLOAD (NO PI LOGIN):
 git clone https://github.com/danpidan/discroom.git ~/discroom-git
@@ -73,6 +74,7 @@ python3 launch.py
 
 If ~/discroom-git already exists, skip cloning and launch from that folder.
 Then open Settings → Software updates → Check for updates.
+A green tick means the app is up to date. A red cross means an update is available.
 Update app installs a newer numbered release and restarts automatically.
 See DEVELOPMENT.md for VS Code remote SSH and publishing future versions.
 

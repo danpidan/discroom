@@ -750,8 +750,15 @@ class MainWindow(QMainWindow):
         logo.setStyleSheet("color: #f4be68; font-size: 23px; font-weight: bold;")
         top.addWidget(logo)
         drive = QVBoxLayout()
+        drive_info = QHBoxLayout()
         self.storage = QLabel("Checking music drive…")
-        drive.addWidget(self.storage)
+        drive_info.addWidget(self.storage, 1)
+        drive_info.addWidget(QLabel("Total number of CD's:"))
+        self.cd_count = QLabel("—")
+        self.cd_count.setAccessibleName("Total number of stored CDs")
+        self.cd_count.setStyleSheet("color: #f4be68; font-weight: bold;")
+        drive_info.addWidget(self.cd_count)
+        drive.addLayout(drive_info)
         self.storage_bar = QProgressBar()
         self.storage_bar.setRange(0, 1000)
         self.storage_bar.setValue(0)
@@ -1098,6 +1105,8 @@ class MainWindow(QMainWindow):
         self.work(lambda worker: scan_library(library), result, failed)
 
     def update_filters(self):
+        # Each copied disc has its own library entry, even in a multi-disc set.
+        self.cd_count.setText(f"{len(self.albums):,}" if self.demo or self.storage_available else "—")
         self.playback_albums = {track.path: album for album in self.albums for track in album.tracks}
         for name, combo in self.filters.items():
             previous = combo.currentData()
@@ -1835,9 +1844,31 @@ class MainWindow(QMainWindow):
         explanation = QLabel("Updates use numbered release tags. Private repositories need Git authentication configured on the Pi.")
         explanation.setWordWrap(True)
         layout.addWidget(explanation)
-        status = QLabel("Check for a release, or use Update app to install a newer release and restart.")
+        status_row = QHBoxLayout()
+        status_row.setSpacing(12)
+        indicator = QLabel()
+        indicator.setObjectName("updateIndicator")
+        status_row.addWidget(indicator)
+        status = QLabel()
+        status.setObjectName("updateStatus")
+        status.setTextFormat(Qt.PlainText)
         status.setWordWrap(True)
-        layout.addWidget(status, 1)
+        status_row.addWidget(status, 1)
+        layout.addLayout(status_row, 1)
+
+        def show_status(message, *, available=None):
+            # Only a completed release check can establish either result.
+            indicator.setVisible(available is not None)
+            if available is not None:
+                indicator.setText("✖" if available else "✔")
+                colour = "#ff7373" if available else "#77dda2"
+                indicator.setStyleSheet(f"font-size: 32px; color: {colour};")
+            status.setStyleSheet("font-size: 20px; font-weight: bold;" if available is not None else "")
+            status.setText(message)
+
+        prompt = "Check for a release, or use Update app to install a newer release and restart."
+        show_status(prompt)
+        repository.textEdited.connect(lambda: show_status(prompt))
         actions = QGridLayout()
         check_button = button("Check for updates")
         update_button = button("Update app", primary=True)
@@ -1851,15 +1882,15 @@ class MainWindow(QMainWindow):
                 control.setEnabled(not value)
         def failed(message):
             busy(False)
-            status.setText(message)
+            show_status(message)
         def restart():
             if self.power_pending:
                 return
             if self.copying or self.library_busy:
-                status.setText("Finish the current copy or music-library change before restarting.")
+                show_status("Finish the current copy or music-library change before restarting.")
                 return
             busy(True)
-            status.setText("Finishing background checks, then restarting the app…")
+            show_status("Finishing background checks, then restarting the app…")
             self.timer.stop()
             self.storage_timer.stop()
             def finish():
@@ -1878,17 +1909,17 @@ class MainWindow(QMainWindow):
                 QApplication.instance().exit(RESTART_CODE)
             finish()
         def install(release):
-            status.setText(f"Installing {release['tag']} and checking its files…")
+            show_status(f"Installing {release['tag']} and checking its files…")
             def installed(message):
-                status.setText(message)
+                show_status(message)
                 restart()
             self.work(lambda worker: store.install(release, VERSION), installed, failed)
         def check(also_install=False):
             if self.demo:
-                status.setText("Updates are disabled in demo mode.")
+                show_status("Updates are disabled in demo mode.")
                 return
             if self.copying or self.library_busy:
-                status.setText("Finish the current CD copy or music-library change before updating.")
+                show_status("Finish the current CD copy or music-library change before updating.")
                 return
             try:
                 store.configure(repository.text())
@@ -1896,22 +1927,24 @@ class MainWindow(QMainWindow):
                 failed(str(exc))
                 return
             busy(True)
-            status.setText("Checking Git for numbered releases…")
+            show_status("Checking Git for numbered releases…")
             def checked(release):
                 if release["available"] and also_install:
                     install(release)
                 else:
                     busy(False)
-                    status.setText(f"{release['tag']} is available. Press Update app to install it."
-                                   if release["available"] else "Your app is up to date.")
+                    if release["available"]:
+                        show_status(f"{release['tag']} is available. Press Update app to install it.", available=True)
+                    else:
+                        show_status("Your app is up to date.", available=False)
             self.work(lambda worker: store.check(VERSION), checked, failed)
         def rollback():
             if self.demo or self.copying or self.library_busy:
-                status.setText("Finish copying or managing music before rolling back.")
+                show_status("Finish copying or managing music before rolling back.")
                 return
             try:
                 message = store.rollback()
-                status.setText(message)
+                show_status(message)
                 restart()
             except Exception as exc:
                 failed(str(exc))

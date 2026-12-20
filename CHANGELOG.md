@@ -1,3 +1,10 @@
+# Version 0.3.15
+
+- Show the total number of stored CDs beside drive usage. The count covers
+  the full library, even when searching or browsing Favourites.
+- Show a green tick when Disc Room is up to date and a red cross when a newer
+  release is available. A failed check clears the previous result.
+
 # Version 0.3.14
 
 - Tap an album or track field once to highlight the entire value. Type to

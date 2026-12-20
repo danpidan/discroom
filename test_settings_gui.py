@@ -90,6 +90,45 @@ class SettingsGuiTests(qt.GuiTestCase):
         self.assertIsInstance(editor, qt.discroom.MountFolderDialog)
         return editor
 
+    def test_update_result_icons_follow_checks_and_clear_on_failure_or_url_edit(self):
+        def check_results(dialog):
+            icon = dialog.findChild(qt.discroom.QLabel, "updateIndicator")
+            status = dialog.findChild(qt.discroom.QLabel, "updateStatus")
+            check = self.button(dialog, "Check for updates")
+            self.assertFalse(icon.isVisible())
+            for available, symbol, colour, message in (
+                    (False, "✔", "#77dda2", "Your app is up to date."),
+                    (True, "✖", "#ff7373", "v1.2.3 is available. Press Update app to install it.")):
+                self.click(check)
+                self.assertFalse(check.isEnabled())
+                self.assertFalse(icon.isVisible())
+                work.call_args.args[1]({"available": available, "tag": "v1.2.3"})
+                self.process_events()
+                self.assertTrue(check.isEnabled())
+                self.assertTrue(icon.isVisible())
+                self.assertEqual(icon.text(), symbol)
+                self.assertEqual(icon.palette().color(icon.foregroundRole()).name(), colour)
+                self.assertLess(icon.geometry().right(), status.geometry().left())
+                self.assertEqual(status.text(), message)
+
+            self.click(check)
+            work.call_args.args[2]("Network unavailable")
+            self.assertFalse(icon.isVisible())
+            self.assertEqual(status.text(), "Network unavailable")
+            self.click(self.button(dialog, "Update app"))
+            work.call_args.args[1]({"available": False})
+            self.assertTrue(icon.isVisible())
+            self.assertEqual(icon.text(), "✔")
+            qt.QTest.keyClicks(dialog.findChild(qt.discroom.QLineEdit), "x")
+            self.assertFalse(icon.isVisible())
+            self.assertIn("Check for a release", status.text())
+
+        with patch("discroom.UpdateStore") as store, patch.object(self.window, "work") as work, \
+                patch.object(self.window, "demo", False):
+            store.return_value.config.return_value = {"repository": "/test/repo"}
+            self.drive_modal(self.window.software_updates, check_results)
+            store.return_value.install.assert_not_called()
+
     def test_touch_keys_replace_selected_path_and_fit_touchscreen(self):
         editor = qt.discroom.MountFolderDialog("/media/old-drive", self.window)
 
