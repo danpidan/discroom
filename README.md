@@ -4,7 +4,7 @@ A touchscreen CD player and FLAC music library for Raspberry Pi. Insert a CD,
 choose **Play** or **Copy**, check its album details, and save your music to an
 external drive. Browse, search, play and manage your stored albums in one app.
 
-Current app version: **0.3.12**.
+Current app version: **0.3.13**.
 
 ## Hardware needed
 
@@ -128,8 +128,9 @@ remote development and troubleshooting release publishing.
    the Lite storage guide. Select the mount folder, rather than its Music subfolder.
    A desktop installation can instead select its existing `/media/...` mount.
    On a touchscreen, press **Keyboard** beside the folder, enter the path, then
-   press **Use folder**. The keyboard includes `/`, `-`, `_`, spaces and uppercase
-   letters. **Clear** removes the old text; **Cancel** keeps the folder unchanged.
+   press **Use folder**. The keyboard includes `/`, `-`, `_` and spaces.
+   On any touchscreen keyboard, **Shift** capitalises the next letter only.
+   Tap **Shift** again to cancel it.
 3. Under **Audio output**, choose the detected output describing your USB DAC.
    Use **Refresh audio outputs** after connecting a DAC if necessary.
 4. Press **Save**.
@@ -173,11 +174,14 @@ playback are hardware-verified; direct CD playback needs its own hardware check.
 2. Review the album artist, title, year, genre and every track title. Internet
    lookup can return the wrong edition or no match; edit any incorrect details.
    You can enter details manually when offline or when no match is found.
-3. For compilations, use **Various artists / compilation** and check each
-   track's artist.
-4. Press **Save & Copy**. The app shows progress while extracting and saving
+3. Tap **Presets** beside **Genre** to choose Rock, Pop, Dance, Metal, Compilation,
+   Comedy, Indie, Jazz, Soul, Classic, Country or Blues. You can also type a
+   custom genre. Both options are available when editing a saved album.
+4. For compilations, use **Various artists / compilation** and check each
+   track's artist. Choosing the Compilation genre leaves the artists unchanged.
+5. Tap **Save & Copy** at the top right. The app shows progress while extracting and saving
    lossless FLAC tracks, with encoding verification.
-5. When saving finishes successfully, the album appears and the CD ejects.
+6. When saving finishes successfully, the album appears and the CD ejects.
 
 **Check album and track details before copying:**
 
@@ -189,6 +193,8 @@ of an already stored album/disc, give it a distinct album title.
 
 ### Find and play stored music
 
+- Drag the wide scrollbar on the right of the album grid to browse saved
+  albums. The handle turns gold when you grab it.
 - Type an artist, album or track title into **Search**. **Keyboard** opens the
   app's touchscreen keyboard.
 - Tap **All artists** and choose an artist. Use **Previous** and **Next** to

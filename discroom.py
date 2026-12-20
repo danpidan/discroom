@@ -210,7 +210,7 @@ class Keyboard(QWidget):
                 key.setFocusPolicy(Qt.NoFocus)
                 key.setMinimumHeight(52 if path_input else 42)
                 key.setStyleSheet(key_style)
-                key.clicked.connect(lambda checked=False, c=character: self.type(c.upper() if self.upper else c))
+                key.clicked.connect(lambda checked=False, c=character: self.type(c))
                 self.keys.append((key, character))
                 row.addWidget(key)
             layout.addLayout(row)
@@ -238,7 +238,9 @@ class Keyboard(QWidget):
     def type(self, text):
         target = QApplication.focusWidget()
         if isinstance(target, QLineEdit):
-            target.insert(text)
+            target.insert(text.upper() if self.upper else text)
+            if self.upper and text.isalpha():
+                self.shift()
 
     def backspace(self):
         target = QApplication.focusWidget()
@@ -519,19 +521,36 @@ class NowPlayingScreen(QWidget):
 
 
 class MetadataDialog(QDialog):
+    GENRE_PRESETS = ("Rock", "Pop", "Dance", "Metal", "Compilation", "Comedy",
+                     "Indie", "Jazz", "Soul", "Classic", "Country", "Blues")
+
     def __init__(self, disc, metadata, matches, parent, editing=False):
         super().__init__(parent)
         self.disc = disc
         self.metadata = copy.deepcopy(metadata)
         self.matches = matches
         self.setWindowTitle("Album details")
-        self.resize(min(1120, parent.width()), min(720, parent.height()))
+        self.resize(min(1120, parent.width()), min(680, parent.height()))
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(4)
-        layout.addWidget(heading("Edit album details" if editing else "Album details", 24))
-        layout.addWidget(QLabel("Update the stored album and track details." if editing else "Confirm or edit the details before copying."))
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(6)
+        header = QHBoxLayout()
+        header.setSpacing(20)
+        title = QVBoxLayout()
+        title.setSpacing(2)
+        title.addWidget(heading("Edit album details" if editing else "Album details", 24))
+        title.addWidget(QLabel("Update the stored album and track details." if editing
+                               else "Confirm or edit the details before copying."))
+        header.addLayout(title, 1)
+        cancel = button("Cancel", self.reject)
+        cancel.setMinimumWidth(130)
+        header.addWidget(cancel)
+        save = button("Save details" if editing else "Save && Copy", self.confirm, True)
+        save.setMinimumWidth(190)
+        header.addWidget(save)
+        layout.addLayout(header)
         self.match_combo = QComboBox()
+        self.match_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.match_combo.addItem("Enter details manually")
         for match in matches:
             self.match_combo.addItem(f"{match['artist']} — {match['album']}  {match['year']} {match['country']}")
@@ -545,9 +564,15 @@ class MetadataDialog(QDialog):
                                               ("year", "Year"), ("genre", "Genre"))):
             fields.addWidget(QLabel(label), 0, index)
             edit = QLineEdit()
+            edit.setStyleSheet("min-height: 36px;")
             self.keyboard.watch_field(edit)
             self.inputs[key] = edit
             fields.addWidget(edit, 1, index)
+        for column, stretch in enumerate((3, 3, 1, 2)):
+            fields.setColumnStretch(column, stretch)
+        presets = button("Presets", self.choose_genre)
+        presets.setAccessibleName("Genre presets")
+        fields.addWidget(presets, 1, 4)
         layout.addLayout(fields)
         self.compilation = QCheckBox("Various artists / compilation")
         self.compilation.toggled.connect(self.compilation_changed)
@@ -564,14 +589,42 @@ class MetadataDialog(QDialog):
         self.table.installEventFilter(self)
         layout.addWidget(self.table, 1)
         layout.addWidget(self.keyboard)
-        actions = QHBoxLayout()
-        actions.addWidget(button("Cancel", self.reject))
-        actions.addWidget(button("Save details" if editing else "Save & Copy", self.confirm, True))
-        layout.addLayout(actions)
+        # Return in a text field must never submit or cancel a copy.
+        for control in self.findChildren(QPushButton):
+            control.setAutoDefault(False)
         self.populate(self.metadata)
         self.match_combo.currentIndexChanged.connect(self.change_match)
         if matches:
             self.match_combo.setCurrentIndex(1)
+
+    def choose_genre(self):
+        dialog = QDialog(self)
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        dialog.setWindowTitle("Genre presets")
+        dialog.setMinimumWidth(720)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(heading("Genre presets", 24))
+        grid = QGridLayout()
+        grid.setSpacing(10)
+        layout.addLayout(grid)
+        genre = self.inputs["genre"]
+        current = genre.text().strip().casefold()
+
+        def choose(name):
+            genre.setText(name)
+            dialog.accept()
+
+        for index, name in enumerate(self.GENRE_PRESETS):
+            selected = name.casefold() == current
+            option = button(name, lambda checked, value=name: choose(value), primary=selected)
+            option.setAutoDefault(False)
+            grid.addWidget(option, *divmod(index, 3))
+            if selected:
+                option.setFocus()
+        cancel = button("Cancel", dialog.reject)
+        cancel.setAutoDefault(False)
+        layout.addWidget(cancel)
+        dialog.open()
 
     def eventFilter(self, watched, event):
         if (watched is self.table and event.type() == QEvent.KeyPress
@@ -737,6 +790,13 @@ class MainWindow(QMainWindow):
         filters.addWidget(self.sort)
         main.addLayout(filters)
         self.scroll = QScrollArea()
+        # Remove Qt's arrow hit areas so the entire handle is draggable at either end.
+        self.scroll.verticalScrollBar().setStyleSheet("""
+            QScrollBar:vertical { width: 32px; }
+            QScrollBar::handle:vertical { min-height: 48px; border-radius: 10px; }
+            QScrollBar::handle:vertical:pressed { background: #f4be68; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+        """)
         self.scroll.setWidgetResizable(True)
         self.grid_widget = QWidget()
         self.grid = QGridLayout(self.grid_widget)

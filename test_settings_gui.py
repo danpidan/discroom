@@ -1,4 +1,4 @@
-"""Touchscreen regressions for editing the music drive folder in Settings."""
+"""Touchscreen regressions for the on-screen keyboards and music drive settings."""
 import copy
 import unittest
 from unittest.mock import patch
@@ -118,6 +118,18 @@ class SettingsGuiTests(qt.GuiTestCase):
         self.drive_modal(editor.exec_, edit)
         self.assertEqual(editor.result(), qt.QDialog.Accepted)
 
+    def test_search_shift_capitalises_one_letter_and_can_be_cancelled(self):
+        self.window.show_keyboard()
+        self.process_events()
+        keyboard = self.window.keyboard
+        shift = self.button(keyboard, "Shift")
+        self.click(shift)
+        self.touch_type(keyboard, "1. Ab")
+        self.click(shift)
+        self.click(shift)
+        self.touch_type(keyboard, "c")
+        self.assertEqual(self.window.search.text(), "1. Abc")
+
     def test_clear_shift_spaces_underscore_backspace_and_reopen(self):
         editor = qt.discroom.MountFolderDialog("/media/old-drive", self.window)
 
@@ -127,9 +139,7 @@ class SettingsGuiTests(qt.GuiTestCase):
             self.assertIs(qt.QApplication.focusWidget(), dialog.field)
             self.touch_type(dialog, "/media/")
             self.click(self.button(dialog, "Shift"))
-            self.touch_type(dialog, "D")
-            self.click(self.button(dialog, "Shift"))
-            self.touch_type(dialog, "isc room_2")
+            self.touch_type(dialog, "Disc room_2")
             self.click(self.button(dialog, "Backspace"))
             self.touch_type(dialog, "1")
             self.assertEqual(dialog.field.text(), "/media/Disc room_1")

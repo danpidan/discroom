@@ -1,3 +1,12 @@
+# Version 0.3.13
+
+- Choose from 12 genre presets when copying a CD or editing a saved album.
+  You can still type a custom genre.
+- Moved Save & Copy and Save details to the top right, away from the keyboard.
+  Pressing Enter in an album field no longer starts a copy.
+- Shift now capitalises just the next letter on every touchscreen keyboard.
+- Widened the album scrollbar and added a gold highlight while dragging it.
+
 # Version 0.3.12
 
 - Added a frosted background behind selection panels, dialogs and notifications.

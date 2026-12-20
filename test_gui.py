@@ -123,6 +123,21 @@ class DiscRoomGuiTests(GuiTestCase):
             for point in (button.rect().topLeft(), button.rect().bottomRight()):
                 self.assertTrue(viewport.rect().contains(button.mapTo(viewport, point)))
 
+    def test_album_scrollbar_drags_from_the_wider_edge_at_the_top(self):
+        bar = self.window.scroll.verticalScrollBar()
+        self.assertTrue(bar.isVisible())
+        self.assertGreaterEqual(bar.width(), 32)
+        self.assertFalse(self.window.scroll.horizontalScrollBar().isVisible())
+        start = QPoint(bar.width() - 5, 20)
+        end = start + QPoint(0, 60)
+        QTest.mousePress(bar, Qt.LeftButton, pos=start)
+        self.assertTrue(bar.isSliderDown())
+        move = QMouseEvent(QEvent.MouseMove, QPointF(end), Qt.NoButton, Qt.LeftButton, Qt.NoModifier)
+        QApplication.sendEvent(bar, move)
+        QTest.mouseRelease(bar, Qt.LeftButton, pos=end)
+        self.assertGreater(bar.value(), 0)
+        self.assertLess(self.window.grid_widget.y(), 0)
+
     def test_keyboard_keeps_window_and_transport_inside_720_pixels(self):
         original_size = self.window.size()
         self.window.show_keyboard()

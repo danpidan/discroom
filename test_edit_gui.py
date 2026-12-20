@@ -86,6 +86,82 @@ class EditGuiTests(qt.GuiTestCase):
             edit_tags.assert_called_once()
             return edit_tags.call_args.args[1]
 
+    def open_presets(self, dialog):
+        self.click(self.button(dialog, "Presets"))
+        picker = qt.QApplication.activeModalWidget()
+        self.assertIsInstance(picker, qt.QDialog)
+        self.assertIs(picker.parent(), dialog)
+        self.assertIn(dialog, self.window.dialog_effects.backdrops)
+        return picker
+
+    def test_copy_genre_presets_and_cancel_preserve_artist_and_other_edits(self):
+        dialog = qt.discroom.MetadataDialog(self.window.disc, self.window.metadata, [], self.window)
+        dialog.open()
+        self.process_events()
+        genre = dialog.inputs["genre"]
+        genre.setText("  jAZZ ")
+        dialog.inputs["album"].setText("New title")
+        picker = self.open_presets(dialog)
+        self.assertEqual(self.button(picker, "Jazz").objectName(), "primary")
+        choices = picker.findChildren(qt.QPushButton)
+        self.assertCountEqual([b.text() for b in choices], [
+            "Rock", "Pop", "Dance", "Metal", "Compilation", "Comedy", "Indie",
+            "Jazz", "Soul", "Classic", "Country", "Blues", "Cancel",
+        ])
+        for control in choices:
+            self.assertTrue(control.isVisible())
+            self.assertGreaterEqual(control.height(), 52)
+            self.assertTrue(picker.rect().contains(control.mapTo(picker, control.rect().bottomRight())))
+        self.click(self.button(picker, "Cancel"))
+        self.assertEqual(genre.text(), "  jAZZ ")
+        self.click(self.button(self.open_presets(dialog), "Compilation"))
+        self.assertIs(qt.QApplication.activeModalWidget(), dialog)
+        self.assertNotIn(dialog, self.window.dialog_effects.backdrops)
+        self.assertEqual(genre.text(), "Compilation")
+        self.assertFalse(dialog.compilation.isChecked())
+        self.assertEqual(dialog.inputs["artist"].text(), "Mira Vale")
+        self.click(self.button(dialog, "Save && Copy"))
+        self.assertEqual(dialog.result(), qt.QDialog.Accepted)
+        self.assertEqual(dialog.metadata["genre"], "Compilation")
+        self.assertEqual(dialog.metadata["album"], "New title")
+        self.assertEqual(self.window.metadata["genre"], "Jazz")
+
+    def test_edit_saved_album_applies_preset_to_all_tracks(self):
+        def edit(dialog):
+            self.click(self.button(self.open_presets(dialog), "Soul"))
+            self.click(self.button(dialog, "Save details"))
+
+        parent = qt.QDialog(self.window)
+        edits = self.submit_edit(lambda: self.window.edit_album(self.album, parent), edit)
+        self.assertEqual([tags["genre"] for _, tags in edits], ["Soul", "Soul"])
+        self.assertEqual([tags["artist"] for _, tags in edits], ["Original Artist", "Guest Artist"])
+
+    def test_copy_requires_deliberate_save_at_top_away_from_keyboard(self):
+        def edit(dialog):
+            genre = dialog.inputs["genre"]
+            self.click(genre)
+            genre.selectAll()
+            for key in ("Shift", "F", "o", "l", "k"):
+                self.click(self.button(dialog.keyboard, key))
+            self.assertEqual(genre.text(), "Folk")
+            qt.QTest.keyClick(genre, qt.Qt.Key_Return)
+            self.process_events()
+            self.assertTrue(dialog.isVisible())
+            self.assertTrue(dialog.keyboard.isVisible())
+            self.assertLessEqual(dialog.width(), 1280)
+            self.assertLessEqual(dialog.height(), 720)
+            save = self.button(dialog, "Save && Copy")
+            self.assertGreater(save.x(), dialog.width() // 2)
+            self.assertLess(save.geometry().bottom(), genre.y())
+            self.assertGreater(dialog.keyboard.y() - save.geometry().bottom(), 200)
+            self.assertTrue(dialog.rect().contains(dialog.keyboard.geometry()))
+            self.click(save)
+            self.assertEqual(dialog.result(), qt.QDialog.Accepted)
+            self.assertEqual(dialog.metadata["genre"], "Folk")
+
+        self.drive_modal(self.window.copy_cd, edit)
+        self.assertIn("Demo:", self.window.message.text())
+
     def test_album_keyboard_reopens_and_keeps_spaces_in_saved_metadata(self):
         parent = qt.QDialog(self.window)
 
