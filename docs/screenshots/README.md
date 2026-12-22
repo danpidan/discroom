@@ -1,8 +1,11 @@
-# App previews
+# Disc Room screenshots
 
-These screenshots show Disc Room v0.3.4 with fictional demo music, without
-accessing a CD, DAC, music drive or saved settings.
+These are the v0.3.15 Qt screens running in demo mode on emulated Raspberry Pi OS. The albums and tracks are fictional.
 
-Regenerate them with `python3 tools/screenshots.py` after installing the app's
-existing dependencies. The tool uses Qt's offscreen display. The library view
-targets 1280 × 720; album and settings dialogs use their normal window sizes.
+[Library](library.png) · [Copy a CD](copy-details.png) · [Saved album](album.png) · [Settings](settings.png)
+
+To capture the 1920 × 1080 library and its dialogs again, run this from the project folder with the app dependencies installed.
+
+```sh
+QT_SCALE_FACTOR=1.5 python3 tools/screenshots.py
+```
