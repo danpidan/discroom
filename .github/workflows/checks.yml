@@ -20,7 +20,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libopengl0
-          python3 -m pip install requests mutagen PyQt5
+          # PyQt5 5.15.12 failed to load Qt's offscreen plugin on the Linux runner.
+          python3 -m pip install requests mutagen PyQt5==5.15.11
       - name: Run hardware-free regression tests
         run: python3 -m unittest discover -v
       - name: Check Python syntax
