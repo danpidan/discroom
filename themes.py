@@ -1,13 +1,23 @@
 """Disc Room's touchscreen colours and original Amsterdam night artwork."""
+from pathlib import Path
+import random
 from string import Template
+from zipfile import BadZipFile, ZipFile
 
-from PyQt5.QtCore import QPointF, QRectF, Qt
+from PyQt5.QtCore import QPointF, QRect, QRectF, Qt
 from PyQt5.QtGui import (QColor, QFont, QIcon, QLinearGradient, QPainter,
                          QPainterPath, QPen, QPixmap, QRadialGradient)
 from PyQt5.QtWidgets import QApplication, QLabel, QWidget
 
 
 THEMES = {"classic": "Classic", "red-light": "Red Light District"}
+DANCER_PACK = Path(__file__).resolve().parent / "assets" / "red-light-dancers.zip"
+DANCER_SCENES = (
+    "neon-windows.jpg", "moonlit-bridge.jpg", "disco-halo.jpg",
+    "scarlet-rain.jpg", "rooftop-disco.jpg", "tulip-twist.jpg",
+    "scarlet-cabaret.jpg", "neon-lounge-silhouette.jpg",
+    "neon-hair-sweep.jpg", "moonlit-arch.jpg",
+)
 
 # Geometry is shared so switching themes keeps every touch target in place.
 _BASE = Template("""
@@ -182,7 +192,75 @@ def _gable(path, x, y, width, base, kind):
     path.lineTo(x + width, base)
 
 
-def paint_canal(painter, rect, seed, initials):
+class DancerArtwork:
+    """Shuffle once per round, decoding only the current Now Playing picture."""
+    def __init__(self):
+        self.remaining = []
+        self.last = None
+        self.track = None
+        self.picture = None
+
+    def set_track(self, track):
+        if track == self.track:
+            return False
+        self.track = track
+        self.picture = None
+        return True
+
+    def current(self):
+        if self.track is None or self.picture is not None:
+            return self.picture
+        if not self.remaining:
+            self.remaining = list(DANCER_SCENES)
+            random.shuffle(self.remaining)
+            # Avoid the previous round's final scene on the first new track.
+            if self.remaining[-1] == self.last:
+                self.remaining.reverse()
+        name = self.remaining.pop()
+        self.picture = QPixmap()
+        try:
+            with ZipFile(DANCER_PACK) as pack:
+                self.picture.loadFromData(pack.read(name), "JPEG")
+        except (OSError, KeyError, BadZipFile, RuntimeError):
+            pass  # Missing or unreadable artwork falls back to the canal.
+        if not self.picture.isNull():
+            self.last = name
+        return self.picture
+
+
+def paint_canal(painter, rect, seed, initials, dancers=None):
+    scene = dancers.current() if dancers else None
+    alignment = Qt.AlignLeft | Qt.AlignBottom
+    if scene is not None and not scene.isNull():
+        painter.save()
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        # Keep the whole pose visible for square artwork on wide screens.
+        square = scene.width() == scene.height()
+        mode = Qt.KeepAspectRatio if square else Qt.KeepAspectRatioByExpanding
+        target = QRect(rect.topLeft(), scene.size().scaled(rect.size(), mode))
+        target.moveCenter(rect.center())
+        if square and target.width() < rect.width():
+            # Continue the colours at the edges without repeating the lights.
+            left, right = QRect(rect), QRect(rect)
+            left.setRight(target.left() - 1)
+            right.setLeft(target.right() + 1)
+            painter.drawPixmap(left, scene, QRect(0, 0, 1, scene.height()))
+            painter.drawPixmap(right, scene, QRect(scene.width() - 1, 0, 1, scene.height()))
+        painter.drawPixmap(target, scene)
+        painter.restore()
+        if dancers.last == "neon-hair-sweep.jpg":
+            # The left shoe occupies the usual initials position.
+            alignment = Qt.AlignLeft | Qt.AlignTop
+    else:
+        _paint_skyline(painter, rect, seed)
+    painter.setPen(QColor("#fff8fa"))
+    font = QFont("DejaVu Sans", 28, QFont.Bold)
+    font.setPixelSize(max(22, min(rect.width(), rect.height()) // 5))
+    painter.setFont(font)
+    painter.drawText(rect.adjusted(16, 9, -12, -9), alignment, initials)
+
+
+def _paint_skyline(painter, rect, seed):
     """Original, deterministic cover for albums without downloaded artwork."""
     painter.save()
     painter.scale(rect.width() / 360, rect.height() / 160)
@@ -239,8 +317,3 @@ def paint_canal(painter, rect, seed, initials):
     shade.setColorAt(1, QColor("#00110918"))
     painter.fillRect(0, 0, 126, 160, shade)
     painter.restore()
-    painter.setPen(QColor("#fff8fa"))
-    font = QFont("DejaVu Sans", 28, QFont.Bold)
-    font.setPixelSize(max(22, min(rect.width(), rect.height()) // 5))
-    painter.setFont(font)
-    painter.drawText(rect.adjusted(16, 0, -12, -9), Qt.AlignLeft | Qt.AlignBottom, initials)

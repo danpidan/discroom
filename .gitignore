@@ -8,6 +8,7 @@ venv/
 .env
 *.log
 *.zip
+!assets/red-light-dancers.zip
 *.bundle
 *.flac
 *.wav

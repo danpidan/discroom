@@ -1,4 +1,4 @@
-DISC ROOM — PI BUILD 0.3.16
+DISC ROOM — PI BUILD 0.3.17
 
 Extract the ZIP so the app is in ~/discroom.
 
@@ -51,6 +51,8 @@ Tap or drag the song timeline and release to change playback position.
 The left clock shows time played in the song. The right shows its full length.
 The CD panel shows the total time for the whole disc.
 Now playing shows the saved album cover, track details and playback status.
+In Red Light District, tracks without cover art shuffle through ten neon silhouettes.
+The picture stays put when you pause or seek.
 Back to library returns to your search and filters while music keeps playing.
 
 Settings → Restart Pi reboots the Pi after confirmation.

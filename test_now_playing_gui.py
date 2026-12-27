@@ -6,8 +6,9 @@ import test_gui as qt
 
 if qt.GUI_AVAILABLE:
     from PyQt5.QtCore import QBuffer, QByteArray, QIODevice, QProcess
-    from PyQt5.QtGui import QColor, QImage, QPainter
+    from PyQt5.QtGui import QColor, QImage, QPainter, QPixmap
     from core import Disc, blank_metadata
+    import themes
 
 
 @unittest.skipUnless(qt.GUI_AVAILABLE, qt.GUI_UNAVAILABLE)
@@ -194,6 +195,131 @@ class NowPlayingGuiTests(qt.GuiTestCase):
         self.assertEqual(after.pixelColor(centre), QColor("red"))
         self.assertEqual(after.pixelColor(centre), real_cover.pixelColor(centre))
         self.assertEqual(self.window.size(), qt.QSize(1280, 720))
+
+    def open_red_light(self):
+        self.addCleanup(qt.discroom.apply_theme, "classic")
+        qt.discroom.apply_theme("red-light")
+        self.click(self.window.now_playing_button)
+
+    def test_cd_chapters_shuffle_entire_pack_without_immediate_repeats(self):
+        self.open_red_light()
+        cover = self.screen.cover
+        self.assertIsNone(cover.dancers.current())
+        with themes.ZipFile(themes.DANCER_PACK) as pack:
+            self.assertCountEqual(themes.DANCER_SCENES, pack.namelist())
+        count = len(themes.DANCER_SCENES)
+        # Use two complete shuffle rounds, independent of the default demo CD.
+        self.window.disc = Disc(list(range(1, 2 * count + 1)), [9000] * (2 * count),
+                                [9000 * i for i in range(2 * count)])
+        self.window.metadata = blank_metadata(self.window.disc)
+        for track in self.window.metadata["tracks"]:
+            track.update(title="Same title", artist="Same artist")
+        self.window.play_cd()
+        pictures = {}
+        order = []
+        for index in range(2 * count):
+            if index:
+                # mpv advances inside one CD stream rather than opening a new file.
+                with patch.object(self.player.process, "state", return_value=QProcess.Running):
+                    self.player.control_result(self.player.generation, "state", {
+                        "_seek_revision": self.player.seek_revision, "time-pos": self.player.cd_offsets[index]})
+                self.assertEqual(self.player.position, index)
+            self.process_events()
+            picture = cover.grab().toImage()
+            self.assertFalse(cover.dancers.current().isNull())
+            self.assertTrue(cover.pixmap.isNull())
+            self.assertIn("No cover available", self.screen.info.text())
+            scene = cover.dancers.last
+            if index < count:
+                self.assertNotIn(picture, pictures.values())
+                pictures[scene] = picture
+            else:
+                self.assertEqual(picture, pictures[scene])
+            order.append(scene)
+        self.assertCountEqual(order[:count], themes.DANCER_SCENES)
+        self.assertCountEqual(order[count:], themes.DANCER_SCENES)
+        self.assertNotEqual(order[count - 1], order[count])
+
+    def test_saved_album_changes_scene_only_on_track_change(self):
+        album = qt.Album("album", "Album", "Artist", cover=b"invalid", tracks=[
+            qt.Track("/music/a.flac", "Song", "Artist", 1, 120),
+            qt.Track("/music/b.flac", "Song", "Artist", 2, 120)])
+        self.window.albums = [album]
+        self.window.update_filters()
+        self.play_albums([album])
+        self.open_red_light()
+        cover = self.screen.cover
+        before = cover.grab().toImage()
+        self.player.toggle()
+        self.player.update_timeline(45, 120)
+        self.window.update_filters()
+        self.assertEqual(before, cover.grab().toImage())
+        self.player.toggle()
+        self.click(self.screen.back_button)
+        self.click(self.window.now_playing_button)
+        self.assertEqual(before, cover.grab().toImage())
+        self.player.skip(1)
+        self.process_events()
+        self.assertNotEqual(before, cover.grab().toImage())
+        self.player.stop()
+        self.assertIsNone(cover.dancers.current())
+
+    def test_square_scene_keeps_top_and_bottom_on_wide_display(self):
+        scene = QPixmap(100, 100)
+        scene.fill(QColor("black"))
+        with QPainter(scene) as painter:
+            painter.fillRect(0, 0, 100, 8, QColor("red"))
+            painter.fillRect(0, 92, 100, 8, QColor("blue"))
+        dancers = themes.DancerArtwork()
+        dancers.set_track("track")
+        dancers.picture = scene
+        result = QImage(400, 300, QImage.Format_RGB32)
+        result.fill(QColor("green"))
+        with QPainter(result) as painter:
+            themes.paint_canal(painter, result.rect(), b"", "", dancers)
+        for x in (10, 200, 390):
+            self.assertEqual(result.pixelColor(x, 10), QColor("red"))
+            self.assertEqual(result.pixelColor(x, 290), QColor("blue"))
+
+    def test_only_visible_missing_red_light_art_uses_pack_and_late_cd_cover_wins(self):
+        self.window.play_cd()
+        cover = self.screen.cover
+        with patch("themes.ZipFile", wraps=themes.ZipFile) as opened:
+            self.click(self.window.now_playing_button)
+            cover.grab()
+            self.assertFalse(opened.called)
+            self.addCleanup(qt.discroom.apply_theme, "classic")
+            qt.discroom.apply_theme("red-light")
+            tile = qt.discroom.Cover(self.window.playing_cd_album)
+            self.addCleanup(tile.close)
+            tile.grab()
+            self.assertFalse(opened.called)
+            original = cover.grab().toImage()
+            self.player.toggle()
+            self.assertEqual(original, cover.grab().toImage())
+            self.window.cd_cover = self.cover_bytes("green")
+            self.window.update_playing_cd()
+            self.assertNotIn("No cover available", self.screen.info.text())
+            self.player.skip(1)
+            actual = cover.grab().toImage()
+            self.assertEqual(actual.pixelColor(actual.rect().center()), QColor("green"))
+            opened.assert_called_once_with(themes.DANCER_PACK)
+
+    def test_unreadable_pack_keeps_original_canal_placeholder(self):
+        self.open_red_light()
+        with patch("themes.ZipFile", side_effect=themes.BadZipFile("broken")) as opened:
+            self.window.play_cd()
+            cover = self.screen.cover
+            expected = qt.discroom.Cover(self.window.playing_cd_album, full_cover=True)
+            self.addCleanup(expected.close)
+            expected.resize(cover.size())
+            # A child and a standalone Qt widget may use ARGB and RGB buffers.
+            actual_image = cover.grab().toImage().convertToFormat(QImage.Format_RGB32)
+            canal_image = expected.grab().toImage().convertToFormat(QImage.Format_RGB32)
+            self.assertEqual(actual_image, canal_image)
+            self.assertEqual(self.player.playback_state, "playing")
+            self.assertTrue(cover.dancers.current().isNull())
+            opened.assert_called_once()
 
     def test_long_metadata_does_not_push_controls_off_1280_by_720_screen(self):
         album = qt.Album("long", "An album with a much longer title than the usual collection entry",

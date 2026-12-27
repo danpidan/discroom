@@ -30,7 +30,7 @@ from player import Player
 from library_management import edit_tags, move_to_trash, list_trash, restore_trash, delete_trash_forever
 from updater import UpdateStore, RESTART_CODE
 from power import request_power
-from themes import (STYLE, THEMES, CanalSign, Wordmark, apply_theme, paint_canal,
+from themes import (STYLE, THEMES, CanalSign, DancerArtwork, Wordmark, apply_theme, paint_canal,
                     red_light, theme_icon, theme_name)
 
 RESTART_FLAGS = []
@@ -424,6 +424,7 @@ class Cover(QWidget):
     def __init__(self, album, full_cover=False):
         super().__init__()
         self.full_cover = full_cover
+        self.dancers = DancerArtwork() if full_cover else None
         self.set_album(album)
         self.setMinimumHeight(140 if full_cover else 128)
         self.setMaximumHeight(190 if not full_cover else 16777215)
@@ -438,7 +439,11 @@ class Cover(QWidget):
         self.update()
 
     def paintEvent(self, event):
-        painter = QPainter(self)
+        # Always finish painting even if a failed image read retains a traceback.
+        with QPainter(self) as painter:
+            self.draw_cover(painter)
+
+    def draw_cover(self, painter):
         painter.setRenderHint(QPainter.Antialiasing)
         if not self.pixmap.isNull():
             # Draw from the original artwork at the display's full pixel density.
@@ -452,7 +457,7 @@ class Cover(QWidget):
         seed = hashlib.sha256(self.album.key.encode()).digest()
         initials = "".join(word[0] for word in self.album.artist.split()[:2]).upper() or "DR"
         if red_light():
-            paint_canal(painter, self.rect(), seed, initials)
+            paint_canal(painter, self.rect(), seed, initials, self.dancers)
             return
         gradient = QLinearGradient(0, 0, self.width(), self.height())
         gradient.setColorAt(0, QColor.fromHsv(seed[0] * 359 // 255, 140, 145))
@@ -512,7 +517,11 @@ class NowPlayingScreen(QWidget):
         layout.addLayout(right, 1)
         self.art_key = None
 
-    def display(self, album, title, artist, state, info):
+    def display(self, album, title, artist, state, info, track=None):
+        # CD chapters share a single source and album. Change scenes without
+        # reloading real covers or reacting to pause and metadata updates.
+        if self.cover.dancers.set_track(track):
+            self.cover.update()
         key = (album.key, album.title, album.artist, album.cover)
         if key != self.art_key:
             self.cover.set_album(album)
@@ -933,7 +942,7 @@ class MainWindow(QMainWindow):
         info = f"{source} · Track {position + 1} of {len(player.names)}"
         if album.year:
             info += f" · {album.year}"
-        self.now_playing.display(album, title, artist, state, info)
+        self.now_playing.display(album, title, artist, state, info, (player.generation, position))
 
     def set_fullscreen(self, enabled):
         self.showFullScreen() if enabled else self.showNormal()

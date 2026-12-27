@@ -2,11 +2,13 @@
 
 **A touchscreen CD player for Raspberry Pi.** Tap **Play** to listen now or **Copy** to save the album as lossless FLAC. Your library works offline.
 
-[**v0.3.16**](https://github.com/danpidan/discroom/releases/tag/v0.3.16) · [Install](#install) · [Update](#update) · [OS Lite setup](docs/OS-LITE.md) · [Changelog](CHANGELOG.md)
+[**v0.3.17**](https://github.com/danpidan/discroom/releases/tag/v0.3.17) · [Install](#install) · [Update](#update) · [OS Lite setup](docs/OS-LITE.md) · [Changelog](CHANGELOG.md)
 
 ![Disc Room showing six stored CDs, album filters, playback controls and a CD ready to copy](docs/screenshots/library.png)
 
-**New in v0.3.16** — Try [Red Light District](docs/screenshots/red-light/library.png) in **Settings → Theme**. Tap **Save** to keep it or **Cancel** to go back. Classic stays the default. Your music keeps playing.
+**New in v0.3.17** — No cover art? [Red Light District](docs/screenshots/red-light/library.png) now shuffles ten neon dance scenes in **Now playing**. Each track keeps its picture when you pause or seek. Album covers always take priority.
+
+Choose **Settings → Theme → Red Light District → Save** to try it. Classic stays the default.
 
 [Theme picker](docs/screenshots/red-light/settings.png) · [Now playing](docs/screenshots/red-light/now-playing.png)
 
@@ -27,7 +29,7 @@
 | **Library** | Search for a song, filter by artist, genre or year, or sort by date added. |
 | **Open album** | See track lengths and file sizes. Play, edit, queue or favourite an album. |
 | **Shuffle all** | Play every saved track once, including music hidden by filters. |
-| **Now playing** | See the artwork and track details. Drag the timeline to seek. |
+| **Now playing** | See artwork and track details. Red Light District shuffles ten neon silhouettes for tracks without covers. Drag the timeline to seek. |
 | **Drive used** | See the full CD count, free space and a 0–1 TB usage bar. |
 | **Settings → Trash** | Restore deleted music or delete it permanently to free space. |
 
@@ -77,7 +79,7 @@ After rebooting, sign in as your normal Pi user.
 
 ```sh
 sudo apt install -y git
-git clone --branch v0.3.16 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
+git clone --branch v0.3.17 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
 cd ~/discroom-git
 bash install.sh
 ```

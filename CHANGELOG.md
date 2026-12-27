@@ -1,3 +1,10 @@
+# Version 0.3.17
+
+- Red Light District shuffles ten neon dance scenes in Now Playing for CDs
+  and saved tracks without artwork. A real cover always takes priority.
+- Each scene plays once per round. Pausing, seeking or reopening Now Playing
+  keeps the same picture for the current track. Classic stays unchanged.
+
 # Version 0.3.16
 
 - Choose Classic or Red Light District in Settings → Theme. Tap to preview,
