@@ -6,11 +6,7 @@
 
 ![Disc Room showing six stored CDs, album filters, playback controls and a CD ready to copy](docs/screenshots/library.png)
 
-**New in v0.3.17** — No cover art? [Red Light District](docs/screenshots/red-light/library.png) now shuffles ten neon dance scenes in **Now playing**. Each track keeps its picture when you pause or seek. Album covers always take priority.
-
-Choose **Settings → Theme → Red Light District → Save** to try it. Classic stays the default.
-
-[Theme picker](docs/screenshots/red-light/settings.png) · [Now playing](docs/screenshots/red-light/now-playing.png)
+**New in v0.3.17** — For tracks without cover art, the optional theme in **Settings → Theme** shuffles ten illustrations. Each track keeps its picture when you pause or seek.
 
 ## Copy a CD
 
@@ -29,7 +25,7 @@ Choose **Settings → Theme → Red Light District → Save** to try it. Classic
 | **Library** | Search for a song, filter by artist, genre or year, or sort by date added. |
 | **Open album** | See track lengths and file sizes. Play, edit, queue or favourite an album. |
 | **Shuffle all** | Play every saved track once, including music hidden by filters. |
-| **Now playing** | See artwork and track details. Red Light District shuffles ten neon silhouettes for tracks without covers. Drag the timeline to seek. |
+| **Now playing** | See album artwork and track details. Drag the timeline to seek. |
 | **Drive used** | See the full CD count, free space and a 0–1 TB usage bar. |
 | **Settings → Trash** | Restore deleted music or delete it permanently to free space. |
 
