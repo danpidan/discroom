@@ -14,7 +14,7 @@ import uuid
 
 from PyQt5.QtCore import Qt, QEvent, QObject, QProcess, QThread, QTimer, QSize, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QLinearGradient, QPainter, QPixmap
-from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog,
+from PyQt5.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog,
                             QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                             QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                             QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSlider, QStackedWidget,
@@ -30,36 +30,10 @@ from player import Player
 from library_management import edit_tags, move_to_trash, list_trash, restore_trash, delete_trash_forever
 from updater import UpdateStore, RESTART_CODE
 from power import request_power
+from themes import (STYLE, THEMES, CanalSign, Wordmark, apply_theme, paint_canal,
+                    red_light, theme_icon, theme_name)
 
 RESTART_FLAGS = []
-
-STYLE = """
-QWidget { background: #0d1522; color: #eef1f7; font-family: 'DejaVu Sans'; font-size: 17px; }
-QLabel { background: transparent; }
-QFrame#panel { background: #182332; border: 1px solid #2b394d; border-radius: 16px; }
-QPushButton { background: #1c2839; border: 1px solid #35435a; border-radius: 12px; padding: 10px 14px; min-height: 32px; font-size: 18px; }
-QPushButton:hover, QPushButton:checked { background: #354055; border-color: #f4be68; }
-QPushButton:disabled { color: #788496; border-color: #253247; }
-QPushButton#primary { background: #f4be68; color: #171a22; font-weight: bold; border-color: #f4be68; }
-QPushButton#tile { text-align: left; padding: 0; }
-QPushButton[homeControl="true"] { min-height: 50px; font-size: 20px; padding: 10px 16px; }
-QLineEdit, QComboBox { background: #1b2636; border: 1px solid #3a4860; border-radius: 10px; padding: 10px; min-height: 24px; }
-QLineEdit:focus { border-color: #f4be68; }
-MetadataField, QTableWidget QLineEdit { selection-background-color: #f4be68; selection-color: #171a22; }
-QComboBox QAbstractItemView { selection-background-color: #475268; }
-QScrollArea { border: none; }
-QScrollBar:vertical { background: #152030; width: 14px; }
-QScrollBar::handle:vertical { background: #47556b; min-height: 35px; border-radius: 6px; }
-QTableWidget, QListWidget { background: #152030; border: 1px solid #33415a; gridline-color: #33415a; selection-background-color: #43516b; }
-QHeaderView::section { background: #233047; color: #f4be68; padding: 10px; border: none; }
-QTableWidget::item { padding: 6px; }
-QProgressBar { border: 1px solid #47556b; border-radius: 8px; text-align: center; min-height: 28px; }
-QProgressBar::chunk { background: #c28f46; border-radius: 6px; }
-QSlider::groove:horizontal { height: 8px; background: #465165; border-radius: 4px; }
-QSlider::handle:horizontal { background: #f4be68; width: 30px; margin: -10px 0; border-radius: 15px; }
-QCheckBox { spacing: 12px; padding: 8px; }
-QCheckBox::indicator { width: 24px; height: 24px; }
-"""
 
 
 def button(text, action=None, primary=False):
@@ -106,8 +80,12 @@ class FrostedBackdrop(QWidget):
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
         painter.drawImage(self.rect(), self.image)
         tint = QLinearGradient(0, 0, 0, self.height())
-        tint.setColorAt(0, QColor(34, 50, 72, 100))
-        tint.setColorAt(1, QColor(7, 15, 28, 145))
+        if red_light():
+            tint.setColorAt(0, QColor(74, 7, 32, 115))
+            tint.setColorAt(1, QColor(19, 4, 20, 170))
+        else:
+            tint.setColorAt(0, QColor(34, 50, 72, 100))
+            tint.setColorAt(1, QColor(7, 15, 28, 145))
         painter.fillRect(self.rect(), tint)
 
 
@@ -326,7 +304,7 @@ class LibraryChoice(QComboBox):
             control = button("")
             control.setAutoDefault(False)
             control.setCheckable(True)
-            control.setStyleSheet("QPushButton:checked { background: #f4be68; color: #171a22; }")
+            control.setObjectName("filterChoice")
             control.clicked.connect(lambda checked, i=slot: choose(self.findData(choices[page * per_page + i][1])))
             grid.addWidget(control, *divmod(slot, columns))
             controls.append(control)
@@ -472,6 +450,10 @@ class Cover(QWidget):
             painter.drawPixmap(target, self.pixmap)
             return
         seed = hashlib.sha256(self.album.key.encode()).digest()
+        initials = "".join(word[0] for word in self.album.artist.split()[:2]).upper() or "DR"
+        if red_light():
+            paint_canal(painter, self.rect(), seed, initials)
+            return
         gradient = QLinearGradient(0, 0, self.width(), self.height())
         gradient.setColorAt(0, QColor.fromHsv(seed[0] * 359 // 255, 140, 145))
         gradient.setColorAt(1, QColor.fromHsv(seed[1] * 359 // 255, 180, 65))
@@ -481,8 +463,7 @@ class Cover(QWidget):
             painter.drawEllipse(int(self.width() * .35 - i * 14), int(self.height() * .12 - i * 14), 80 + i * 28, 80 + i * 28)
         painter.setPen(QColor("#ffffff"))
         painter.setFont(QFont("DejaVu Sans", 30, QFont.Bold))
-        painter.drawText(self.rect().adjusted(18, 0, -18, -12), Qt.AlignLeft | Qt.AlignBottom,
-                         "".join(word[0] for word in self.album.artist.split()[:2]).upper() or "DR")
+        painter.drawText(self.rect().adjusted(18, 0, -18, -12), Qt.AlignLeft | Qt.AlignBottom, initials)
 
 
 class NowPlayingScreen(QWidget):
@@ -508,14 +489,14 @@ class NowPlayingScreen(QWidget):
         details.setSpacing(12)
         details.addStretch()
         self.state = QLabel("NOTHING PLAYING")
-        self.state.setStyleSheet("color: #f4be68; font-size: 18px; font-weight: bold;")
+        self.state.setObjectName("playState")
         self.title = heading("Choose something to play", 32)
         self.artist = QLabel("Your music, front and centre.")
-        self.artist.setStyleSheet("font-size: 24px; color: #cdd6e4;")
+        self.artist.setObjectName("playArtist")
         self.album = QLabel("")
-        self.album.setStyleSheet("font-size: 20px; color: #aebbd0;")
+        self.album.setObjectName("playAlbum")
         self.info = QLabel("Play an album or CD, then open this screen.")
-        self.info.setStyleSheet("color: #aebbd0;")
+        self.info.setObjectName("playInfo")
         for label in (self.state, self.title, self.artist, self.album, self.info):
             label.setTextFormat(Qt.PlainText)
             label.setWordWrap(True)
@@ -717,6 +698,7 @@ class MainWindow(QMainWindow):
     def __init__(self, config, demo=False):
         super().__init__()
         self.config = config
+        apply_theme(theme_name(config))
         self.demo = demo
         self.jobs = []
         self.albums = []
@@ -746,9 +728,7 @@ class MainWindow(QMainWindow):
         outer = QVBoxLayout(root)
         outer.setContentsMargins(16, 12, 16, 8)
         top = QHBoxLayout()
-        logo = heading("DISC  ROOM", 19)
-        logo.setStyleSheet("color: #f4be68; font-size: 23px; font-weight: bold;")
-        top.addWidget(logo)
+        top.addWidget(Wordmark())
         drive = QVBoxLayout()
         drive_info = QHBoxLayout()
         self.storage = QLabel("Checking music drive…")
@@ -756,7 +736,7 @@ class MainWindow(QMainWindow):
         drive_info.addWidget(QLabel("Total number of CD's:"))
         self.cd_count = QLabel("—")
         self.cd_count.setAccessibleName("Total number of stored CDs")
-        self.cd_count.setStyleSheet("color: #f4be68; font-weight: bold;")
+        self.cd_count.setObjectName("cdCount")
         drive_info.addWidget(self.cd_count)
         drive.addLayout(drive_info)
         self.storage_bar = QProgressBar()
@@ -824,10 +804,10 @@ class MainWindow(QMainWindow):
         main.addLayout(filters)
         self.scroll = QScrollArea()
         # Remove Qt's arrow hit areas so the entire handle is draggable at either end.
+        self.scroll.verticalScrollBar().setObjectName("albums")
         self.scroll.verticalScrollBar().setStyleSheet("""
             QScrollBar:vertical { width: 32px; }
             QScrollBar::handle:vertical { min-height: 48px; border-radius: 10px; }
-            QScrollBar::handle:vertical:pressed { background: #f4be68; }
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
         """)
         self.scroll.setWidgetResizable(True)
@@ -839,6 +819,7 @@ class MainWindow(QMainWindow):
         self.scroll.setWidget(self.grid_widget)
         main.addWidget(self.scroll, 1)
         self.message = QLabel("Welcome. Connect your music drive to get started.")
+        self.message.setObjectName("notice")
         self.message.setWordWrap(True)
         main.addWidget(self.message)
         content.addLayout(main, 1)
@@ -847,14 +828,18 @@ class MainWindow(QMainWindow):
         self.cd_panel.setFixedWidth(265)
         cd_layout = QVBoxLayout(self.cd_panel)
         cd_layout.setContentsMargins(18, 18, 18, 18)
-        cd_layout.addWidget(heading("CD", 24))
+        cd_heading = heading("CD", 24)
+        cd_heading.setObjectName("cdHeading")
+        cd_layout.addWidget(cd_heading)
         self.cd_title = heading("Insert a CD", 19)
         self.cd_title.setWordWrap(True)
         self.cd_info = QLabel("Play it now, or save it to your library.")
         self.cd_info.setWordWrap(True)
         cd_layout.addWidget(self.cd_title)
         cd_layout.addWidget(self.cd_info)
-        cd_layout.addStretch()
+        sign = CanalSign()
+        sign.setAttribute(Qt.WA_TransparentForMouseEvents)
+        cd_layout.addWidget(sign, 1)
         self.play_cd_button = button("Play", self.play_cd, True)
         self.copy_button = button("Copy", self.copy_cd)
         cd_actions = QHBoxLayout()
@@ -1175,6 +1160,7 @@ class MainWindow(QMainWindow):
             title.setFont(QFont("DejaVu Sans", 13, QFont.Bold))
             layout.addWidget(title)
             label = QLabel(album.artist)
+            label.setObjectName("albumArtist")
             label.setWordWrap(True)
             layout.addWidget(label)
             open_button = button("Open album", lambda checked=False, item=album: self.open_album(item))
@@ -1663,6 +1649,29 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(body)
         scroll.setWidget(body)
         outer.addWidget(scroll, 1)
+        theme_row = QHBoxLayout()
+        theme_row.addWidget(heading("Theme", 20))
+        theme_group = QButtonGroup(dialog)
+        for name, title in THEMES.items():
+            option = button(title)
+            option.setObjectName("themeChoice")
+            option.setProperty("theme", name)
+            option.setAutoDefault(False)
+            option.setCheckable(True)
+            option.setChecked(name == theme_name(self.config))
+            option.setIconSize(QSize(28, 28))
+            option.setIcon(theme_icon(name, option.isChecked()))
+            option.toggled.connect(lambda checked, item=option, key=name:
+                                   item.setIcon(theme_icon(key, checked)))
+            theme_group.addButton(option)
+            theme_row.addWidget(option, 1)
+        previewed_theme = None
+        def preview_theme(item):
+            nonlocal previewed_theme
+            previewed_theme = item.property("theme")
+            apply_theme(previewed_theme)
+        theme_group.buttonClicked.connect(preview_theme)
+        layout.addLayout(theme_row)
         layout.addWidget(QLabel("Music drive mount folder"))
         mount = QLineEdit(self.config["mount"])
         mount.setAccessibleName("Music drive mount folder")
@@ -1684,12 +1693,21 @@ class MainWindow(QMainWindow):
         audio.setMinimumContentsLength(30)
         audio.setMaxVisibleItems(10)
         audio.addItem("Detecting audio outputs…", None)
+        # Only a user's selection counts as an edit. Discovery also changes the
+        # current row, including when a previously saved DAC is unplugged.
+        audio_edited = False
+        def audio_selected():
+            nonlocal audio_edited
+            audio_edited = audio.currentData() != self.config.get("audio_device")
+        audio.activated.connect(audio_selected)
         layout.addWidget(audio)
         audio_status = QLabel("Connect your Ugreen DAC, then choose its USB audio output.")
         audio_status.setWordWrap(True)
         layout.addWidget(audio_status)
+        # A theme can be saved while the audio worker is still running.
+        closed = False
         def populate_outputs(outputs):
-            if not dialog.isVisible():
+            if closed or not dialog.isVisible():
                 return
             previous = audio.currentData() or self.config.get("audio_device")
             audio.clear()
@@ -1703,11 +1721,13 @@ class MainWindow(QMainWindow):
                                  if selected >= 0 or not previous else
                                  "The saved output is not currently listed. Choose your USB DAC from the detected outputs.")
         def detection_error(message):
-            if dialog.isVisible():
+            if not closed and dialog.isVisible():
                 audio.clear()
                 audio.addItem("No outputs detected — refresh to retry", None)
                 audio_status.setText(message)
         def refresh_outputs():
+            if closed:
+                return
             audio_status.setText("Checking connected audio outputs…")
             if self.demo:
                 audio.clear()
@@ -1733,24 +1753,38 @@ class MainWindow(QMainWindow):
         layout.addStretch()
         actions = QHBoxLayout()
         def save():
-            if self.copying or self.scan_busy or self.library_busy:
+            theme = previewed_theme or theme_name(self.config)
+            theme_only = (previewed_theme is not None and not audio_edited
+                          and mount.text().strip() == self.config["mount"]
+                          and fullscreen.isChecked() == self.isFullScreen())
+            if theme_only and theme == theme_name(self.config):
+                dialog.accept()
+                return
+            if not theme_only and (self.copying or self.scan_busy or self.library_busy):
                 QMessageBox.warning(dialog, "Please wait", "Finish copying or scanning before changing settings.")
                 return
             candidate = copy.deepcopy(self.config)
-            candidate["mount"] = mount.text().strip()
-            candidate["library"] = str(Path(candidate["mount"]) / "DiscRoom/Music")
-            candidate["audio_device"] = audio.currentData()
-            candidate["fullscreen"] = fullscreen.isChecked()
-            if not candidate["audio_device"]:
-                QMessageBox.warning(dialog, "Audio output", "Choose a connected audio output before saving.")
-                return
+            candidate["theme"] = theme
+            if not theme_only:
+                candidate["mount"] = mount.text().strip()
+                candidate["library"] = str(Path(candidate["mount"]) / "DiscRoom/Music")
+                candidate["audio_device"] = audio.currentData()
+                candidate["fullscreen"] = fullscreen.isChecked()
+                if not candidate["audio_device"]:
+                    QMessageBox.warning(dialog, "Audio output", "Choose a connected audio output before saving.")
+                    return
             if not self.demo:
                 try:
-                    require_storage(candidate, create=True)
+                    if not theme_only:
+                        require_storage(candidate, create=True)
                     save_config(candidate)
                 except Exception as exc:
                     QMessageBox.warning(dialog, "Settings", str(exc))
                     return
+            if theme_only:
+                self.config["theme"] = theme
+                dialog.accept()
+                return
             self.player.stop()
             self.config.clear()
             self.config.update(candidate)
@@ -1766,7 +1800,11 @@ class MainWindow(QMainWindow):
         actions.addWidget(button("Save", save, True))
         outer.addLayout(actions)
         QTimer.singleShot(0, refresh_outputs)
-        dialog.exec_()
+        result = dialog.exec_()
+        closed = True
+        if result != QDialog.Accepted:
+            apply_theme(theme_name(self.config))
+        dialog.deleteLater()
 
     def power_action(self, action, dialog):
         if action not in ("reboot", "poweroff"):
@@ -2019,7 +2057,6 @@ def main():
     args = parser.parse_args()
     app = create_application()
     app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
     config = load_config() if not args.demo else __import__('core').default_config()
     if args.mount:
         config["mount"] = args.mount

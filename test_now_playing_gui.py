@@ -168,6 +168,33 @@ class NowPlayingGuiTests(qt.GuiTestCase):
         self.assertEqual(rendered.pixelColor(rendered.width() - 10, mid), QColor("green"))
         self.assertEqual(rendered.pixelColor(rendered.width() // 2, mid), QColor("white"))
 
+    def test_red_light_changes_missing_cover_only_and_keeps_playback(self):
+        albums = self.albums()
+        albums[1].cover = b""
+        self.play_albums(albums)
+        self.click(self.window.now_playing_button)
+        cover = self.screen.cover
+        real_cover = cover.grab().toImage()
+        self.player.skip(1)
+        self.process_events()
+        placeholder = cover.grab().toImage()
+        generation = self.player.generation
+        self.addCleanup(qt.discroom.apply_theme, "classic")
+        qt.discroom.apply_theme("red-light")
+        self.process_events()
+        self.assertNotEqual(cover.grab().toImage(), placeholder)
+        self.assertEqual(self.player.generation, generation)
+        self.assertEqual(self.player.playback_state, "playing")
+        self.assertEqual(self.player.position, 1)
+        self.player.skip(-1)
+        self.process_events()
+        # The space beside a square cover follows the background colour.
+        after = cover.grab().toImage()
+        centre = real_cover.rect().center()
+        self.assertEqual(after.pixelColor(centre), QColor("red"))
+        self.assertEqual(after.pixelColor(centre), real_cover.pixelColor(centre))
+        self.assertEqual(self.window.size(), qt.QSize(1280, 720))
+
     def test_long_metadata_does_not_push_controls_off_1280_by_720_screen(self):
         album = qt.Album("long", "An album with a much longer title than the usual collection entry",
                          "The ensemble with a long artist name and several special guests", "2026", cover=self.cover_bytes("red"),

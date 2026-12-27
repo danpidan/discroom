@@ -1,11 +1,14 @@
 # Disc Room screenshots
 
-These are the v0.3.15 Qt screens running in demo mode on emulated Raspberry Pi OS. The albums and tracks are fictional.
+Captured in demo mode on emulated Raspberry Pi OS with fictional albums.
 
-[Library](library.png) · [Copy a CD](copy-details.png) · [Saved album](album.png) · [Settings](settings.png)
+**Classic** · [Library](library.png) · [Copy a CD](copy-details.png) · [Saved album](album.png) · [Settings in v0.3.15](settings.png)
 
-To capture the 1920 × 1080 library and its dialogs again, run this from the project folder with the app dependencies installed.
+**Red Light District** · [Library](red-light/library.png) · [Theme picker](red-light/settings.png) · [Now playing](red-light/now-playing.png)
+
+To capture both themes at 1920 × 1080, run these commands from the project folder.
 
 ```sh
 QT_SCALE_FACTOR=1.5 python3 tools/screenshots.py
+QT_SCALE_FACTOR=1.5 python3 tools/screenshots.py --theme red-light --output docs/screenshots/red-light
 ```

@@ -2,11 +2,13 @@
 
 **A touchscreen CD player for Raspberry Pi.** Tap **Play** to listen now or **Copy** to save the album as lossless FLAC. Your library works offline.
 
-[**v0.3.15**](https://github.com/danpidan/discroom/releases/tag/v0.3.15) · [Install](#install) · [Update](#update) · [OS Lite setup](docs/OS-LITE.md) · [Changelog](CHANGELOG.md)
+[**v0.3.16**](https://github.com/danpidan/discroom/releases/tag/v0.3.16) · [Install](#install) · [Update](#update) · [OS Lite setup](docs/OS-LITE.md) · [Changelog](CHANGELOG.md)
 
 ![Disc Room showing six stored CDs, album filters, playback controls and a CD ready to copy](docs/screenshots/library.png)
 
-**New in v0.3.15** — See your full CD count beside **Drive used**, even with filters on. [Update checks](#update) now show a green tick or red cross.
+**New in v0.3.16** — Try [Red Light District](docs/screenshots/red-light/library.png) in **Settings → Theme**. Tap **Save** to keep it or **Cancel** to go back. Classic stays the default. Your music keeps playing.
+
+[Theme picker](docs/screenshots/red-light/settings.png) · [Now playing](docs/screenshots/red-light/now-playing.png)
 
 ## Copy a CD
 
@@ -26,7 +28,7 @@
 | **Open album** | See track lengths and file sizes. Play, edit, queue or favourite an album. |
 | **Shuffle all** | Play every saved track once, including music hidden by filters. |
 | **Now playing** | See the artwork and track details. Drag the timeline to seek. |
-| **Drive used** | See free space and a 0–1 TB usage bar. |
+| **Drive used** | See the full CD count, free space and a 0–1 TB usage bar. |
 | **Settings → Trash** | Restore deleted music or delete it permanently to free space. |
 
 ## Update
@@ -75,7 +77,7 @@ After rebooting, sign in as your normal Pi user.
 
 ```sh
 sudo apt install -y git
-git clone --branch v0.3.15 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
+git clone --branch v0.3.16 --single-branch https://github.com/danpidan/discroom.git ~/discroom-git
 cd ~/discroom-git
 bash install.sh
 ```

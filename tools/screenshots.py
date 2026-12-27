@@ -10,8 +10,10 @@ sys.path.insert(0, str(ROOT))
 
 
 def main():
+    from themes import THEMES
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "docs/screenshots")
+    parser.add_argument("--theme", choices=THEMES, default="classic")
     parser.add_argument("--font-file", type=Path, action="append", default=[],
                         help="Load a font explicitly when the offscreen platform has no system fonts")
     args = parser.parse_args()
@@ -22,21 +24,21 @@ def main():
     from PyQt5.QtGui import QFontDatabase
     from PyQt5.QtWidgets import QApplication, QDialog, QScrollArea
     from core import default_config, Track
-    from discroom import MainWindow, STYLE
+    from discroom import MainWindow
 
     app = QApplication([sys.argv[0]])
     for font in args.font_file:
         if QFontDatabase.addApplicationFont(str(font)) < 0:
             raise RuntimeError(f"Could not load font {font}.")
     app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
+
     class CaptureWindow(MainWindow):
         def seed_demo(self):
             # Populate after the initial show/resize events, as the real
             # background library scan does, so the grid has settled first.
             pass
 
-    window = CaptureWindow(default_config(), demo=True)
+    window = CaptureWindow(dict(default_config(), theme=args.theme), demo=True)
     window.resize(1280, 720)
 
     # Fictional tracks provide representative detail screens without files.
@@ -87,7 +89,12 @@ def main():
             save(window, "library.png")
             capture_dialog(lambda: window.open_album(window.demo_album), "album.png")
             capture_dialog(window.copy_cd, "copy-details.png")
-            capture_dialog(window.settings, "settings.png", scroll_to_bottom=True)
+            capture_dialog(window.settings, "settings.png", scroll_to_bottom=args.theme == "classic")
+            tracks = window.demo_album.tracks
+            window.player.play([t.path for t in tracks], [(t.title, t.artist) for t in tracks],
+                               start_index=2, start_seconds=83, track_seconds=[t.seconds for t in tracks])
+            window.toggle_now_playing()
+            save(window, "now-playing.png")
         except Exception as exc:
             print(str(exc), file=sys.stderr)
             app.exit(1)
@@ -98,11 +105,12 @@ def main():
         MainWindow.seed_demo(window)
         album = next(item for item in window.albums if item.title == "Blue Hour")
         window.demo_album = album
-        album.tracks = [Track(f"demo/{number}.flac", title, album.artist, number, 240, 24_000_000 + number * 350_000)
+        album.tracks = [Track(f"demo/blue-hour/{number}.flac", title, album.artist, number, 240, 24_000_000 + number * 350_000)
                         for number, title in enumerate(titles, 1)]
         window.metadata.update(album=album.title, artist=album.artist, year=album.year,
                                genre=album.genre, country="", discnumber="1")
         window.metadata["tracks"] = [{"title": title, "artist": album.artist} for title in titles]
+        window.update_filters()
         window.sort.setCurrentIndex(1)
         QTimer.singleShot(400, capture_all)
 

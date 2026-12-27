@@ -1,3 +1,11 @@
+# Version 0.3.16
+
+- Choose Classic or Red Light District in Settings → Theme. Tap to preview,
+  then Save to keep your choice or Cancel to go back. Classic remains the default.
+- Switching just the theme keeps playback and the queue running.
+- Red Light District adds neon controls and Amsterdam canal scenes for
+  albums without artwork. Existing album covers stay unchanged.
+
 # Version 0.3.15
 
 - Show the total number of stored CDs beside drive usage. The count covers

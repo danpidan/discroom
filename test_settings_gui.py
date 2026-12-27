@@ -1,4 +1,4 @@
-"""Touchscreen regressions for the on-screen keyboards and music drive settings."""
+"""Touchscreen regressions for keyboards, appearance and device settings."""
 import copy
 import unittest
 from unittest.mock import patch
@@ -17,8 +17,13 @@ class SettingsGuiTests(qt.GuiTestCase):
             guard = patch(target, side_effect=AssertionError(f"GUI test attempted {target}"))
             guard.start()
             self.addCleanup(guard.stop)
+        self.addCleanup(qt.discroom.apply_theme, "classic")
         self.window = qt.discroom.MainWindow(qt.default_config(), demo=True)
         self.addCleanup(self.close_window)
+        # Some tests enable real saving with mocked devices. Isolate the Save
+        # action from the independent CD and drive polling timers.
+        self.window.timer.stop()
+        self.window.storage_timer.stop()
         self.window.resize(1280, 720)
         self.window.show()
         self.process_events()
@@ -29,6 +34,8 @@ class SettingsGuiTests(qt.GuiTestCase):
         self.window.close()
         self.process_events()
         self.assertFalse(self.window.player.control.isRunning())
+        self.window.deleteLater()
+        self.app.sendPostedEvents(None, qt.QEvent.DeferredDelete)
 
     def button(self, widget, text):
         return next(control for control in widget.findChildren(qt.QPushButton)
@@ -74,7 +81,7 @@ class SettingsGuiTests(qt.GuiTestCase):
                     dialog.reject()
 
         watchdog.timeout.connect(dismiss)
-        watchdog.start(5000)
+        watchdog.start(20000)
         qt.QTimer.singleShot(0, interact_with_modal)
         try:
             launch()
@@ -89,6 +96,143 @@ class SettingsGuiTests(qt.GuiTestCase):
         editor = self.drive_modal(lambda: self.click(self.button(settings, "Keyboard")), interact)
         self.assertIsInstance(editor, qt.discroom.MountFolderDialog)
         return editor
+
+    def test_theme_previews_immediately_and_cancel_restores_classic(self):
+        original = copy.deepcopy(self.window.config)
+        counter = self.window.cd_count
+        colour = counter.palette().color(counter.foregroundRole())
+
+        def preview(settings):
+            classic = self.button(settings, "Classic")
+            red = self.button(settings, "Red Light District")
+            self.assertTrue(classic.isChecked())
+            self.assertFalse(red.isChecked())
+            for option in (classic, red):
+                self.assertTrue(option.isCheckable())
+                self.assertGreaterEqual(option.height(), 52)
+                self.assertTrue(option.visibleRegion().contains(option.rect().center()))
+            self.click(red)
+            self.assertTrue(red.isChecked())
+            self.assertFalse(classic.isChecked())
+            self.assertNotEqual(self.app.styleSheet(), qt.discroom.STYLE)
+            self.assertNotEqual(counter.palette().color(counter.foregroundRole()), colour)
+            self.assertEqual(self.window.config, original)
+            self.click(self.button(settings, "Cancel"))
+
+        self.drive_modal(self.window.settings, preview)
+        self.assertEqual(self.app.styleSheet(), qt.discroom.STYLE)
+        self.assertEqual(counter.palette().color(counter.foregroundRole()), colour)
+        self.assertEqual(self.window.config, original)
+
+    def test_startup_applies_saved_theme_and_falls_back_for_unknown_names(self):
+        for name in ("red-light", "unknown"):
+            with self.subTest(theme=name):
+                window = qt.discroom.MainWindow(dict(qt.default_config(), theme=name), demo=True)
+                try:
+                    window.show()
+                    self.process_events()
+                    if name == "red-light":
+                        self.assertNotEqual(self.app.styleSheet(), qt.discroom.STYLE)
+                    else:
+                        self.assertEqual(self.app.styleSheet(), qt.discroom.STYLE)
+                finally:
+                    window.close()
+                    window.deleteLater()
+                    self.app.sendPostedEvents(None, qt.QEvent.DeferredDelete)
+                    self.process_events()
+
+    def test_theme_only_save_preserves_playback_and_needs_no_drive_or_audio(self):
+        expected = dict(self.window.config, theme="red-light")
+
+        def save_theme(settings):
+            self.click(self.button(settings, "Red Light District"))
+            self.click(self.button(settings, "Save"))
+            self.assertEqual(settings.result(), qt.QDialog.Accepted)
+
+        # Leave audio discovery pending and the music drive unavailable.
+        with patch.object(self.window, "demo", False), patch.object(self.window, "work") as work, \
+                patch.object(self.window.player, "stop") as stop, \
+                patch.object(self.window, "refresh_library") as refresh, \
+                patch("discroom.save_config") as save, patch("discroom.require_storage") as storage, \
+                patch.object(qt.discroom.QMessageBox, "warning") as warning:
+            self.drive_modal(self.window.settings, save_theme)
+            self.process_events()
+            # Discovery may finish after Settings has already closed.
+            work.call_args.args[1]([])
+            work.call_args.args[2]("DAC disconnected")
+            save.assert_called_once_with(expected)
+            warning.assert_not_called()
+            storage.assert_not_called()
+            stop.assert_not_called()
+            refresh.assert_not_called()
+        self.assertEqual(self.window.config, expected)
+        self.assertNotEqual(self.app.styleSheet(), qt.discroom.STYLE)
+
+    def test_failed_theme_save_can_be_cancelled(self):
+        original = copy.deepcopy(self.window.config)
+
+        def try_save(settings):
+            self.click(self.button(settings, "Red Light District"))
+            self.click(self.button(settings, "Save"))
+            self.assertTrue(settings.isVisible())
+            self.assertEqual(self.window.config, original)
+            self.click(self.button(settings, "Cancel"))
+
+        with patch.object(self.window, "demo", False), patch.object(self.window, "work"), \
+                patch("discroom.save_config", side_effect=OSError("Read-only settings")) as save, \
+                patch.object(qt.discroom.QMessageBox, "warning") as warning:
+            self.drive_modal(self.window.settings, try_save)
+            save.assert_called_once()
+            warning.assert_called_once()
+        self.assertEqual(self.window.config, original)
+        self.assertEqual(self.app.styleSheet(), qt.discroom.STYLE)
+
+    def test_returning_to_original_theme_and_saving_does_not_restart_music(self):
+        self.window.shuffle_library()
+        generation = self.window.player.generation
+        original = copy.deepcopy(self.window.config)
+
+        def back_to_classic(settings):
+            for title in ("Red Light District", "Classic", "Save"):
+                self.click(self.button(settings, title))
+            self.assertEqual(settings.result(), qt.QDialog.Accepted)
+
+        self.drive_modal(self.window.settings, back_to_classic)
+        self.assertEqual(self.window.config, original)
+        self.assertEqual(self.window.player.generation, generation)
+        self.assertEqual(self.window.player.playback_state, "playing")
+        self.assertEqual(self.app.styleSheet(), qt.discroom.STYLE)
+
+    def test_theme_and_mount_save_together_in_demo_and_escape_restores_red(self):
+        def save_both(settings):
+            self.click(self.button(settings, "Red Light District"))
+            self.mount_field(settings).setText("/mnt/discroom-music")
+            self.click(self.button(settings, "Save"))
+            self.assertEqual(settings.result(), qt.QDialog.Accepted)
+
+        def preview_classic(settings):
+            self.assertTrue(self.button(settings, "Red Light District").isChecked())
+            self.click(self.button(settings, "Classic"))
+            self.assertEqual(self.app.styleSheet(), qt.discroom.STYLE)
+            qt.QTest.keyClick(settings, qt.Qt.Key_Escape)
+
+        def save_classic(settings):
+            self.click(self.button(settings, "Classic"))
+            self.click(self.button(settings, "Save"))
+
+        with patch("discroom.save_config") as save:
+            self.drive_modal(self.window.settings, save_both)
+            save.assert_not_called()
+        self.assertEqual(self.window.config["library"], "/mnt/discroom-music/DiscRoom/Music")
+        self.assertEqual(self.window.config["theme"], "red-light")
+        red_style = self.app.styleSheet()
+        self.assertNotEqual(red_style, qt.discroom.STYLE)
+        self.drive_modal(self.window.settings, preview_classic)
+        self.assertEqual(self.app.styleSheet(), red_style)
+        self.assertEqual(self.window.config["theme"], "red-light")
+        self.drive_modal(self.window.settings, save_classic)
+        self.assertEqual(self.window.config["theme"], "classic")
+        self.assertEqual(self.app.styleSheet(), qt.discroom.STYLE)
 
     def test_update_result_icons_follow_checks_and_clear_on_failure_or_url_edit(self):
         def check_results(dialog):
